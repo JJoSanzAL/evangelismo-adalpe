@@ -243,28 +243,6 @@ function procesarDatosRecibidos(data, errEl) {
 
   DB = normalizarDB(data);
   document.getElementById("login-screen").classList.add("hidden");
-  const dockEl = document.getElementById("floating-dock");
-  if (dockEl && !document.body.classList.contains("presentation-mode")) {
-    dockEl.style.display = "flex";
-  }
-
-  inicializarFiltros();
-  renderDashboard();
-  poblarSelectorResumenSemanal();
-  renderResumenSemanal();
-  renderWidgetClases();
-  cargarFormularioFecha();
-  renderCuotas();
-  renderMatriculados();
-}
-
-  DB = normalizarDB(data);
-  document.getElementById("login-screen").classList.add("hidden");
-  const dockEl = document.getElementById("floating-dock");
-  if (dockEl && !document.body.classList.contains("presentation-mode")) {
-    dockEl.style.display = "flex";
-  }
-
   try {
     inicializarFiltros();
     renderDashboard();
@@ -488,8 +466,7 @@ function togglePresentacion() {
   } else {
     if (headerEl) headerEl.style.display = "";
     if (navEl) navEl.style.display = "";
-    const loginOculto = document.getElementById("login-screen").classList.contains("hidden");
-    if (dockEl) dockEl.style.display = loginOculto ? "flex" : "none";
+    if (dockEl) dockEl.style.display = "flex";
     if (exitBtn) exitBtn.style.display = "none";
   }
 }
