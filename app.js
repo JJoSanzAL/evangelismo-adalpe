@@ -248,6 +248,23 @@ function procesarDatosRecibidos(data, errEl) {
     dockEl.style.display = "flex";
   }
 
+  inicializarFiltros();
+  renderDashboard();
+  poblarSelectorResumenSemanal();
+  renderResumenSemanal();
+  renderWidgetClases();
+  cargarFormularioFecha();
+  renderCuotas();
+  renderMatriculados();
+}
+
+  DB = normalizarDB(data);
+  document.getElementById("login-screen").classList.add("hidden");
+  const dockEl = document.getElementById("floating-dock");
+  if (dockEl && !document.body.classList.contains("presentation-mode")) {
+    dockEl.style.display = "flex";
+  }
+
   try {
     inicializarFiltros();
     renderDashboard();
