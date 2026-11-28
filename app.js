@@ -81,11 +81,7 @@ function claveFecha(val) {
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) {
     const [d, m, y] = s.split("/");
-    return `${y}-${m}-${d}`;
-  }
-  if (/^\d{2}-\d{2}-\d{4}$/.test(s)) {
-    const [d, m, y] = s.split("-");
-    return `${y}-${m}-${d}`;
+    return `${y}-${m}-${d}`; } if (/^\d{2}-\d{2}-\d{4}$/.test(s)) { const [d, m, y] = s.split("-"); return `${y}-${m}-${d}`;
   }
   const dObj = new Date(s);
   if (!isNaN(dObj.getTime())) {
@@ -97,270 +93,7 @@ function claveFecha(val) {
 function fechaDMA(val) {
   const iso = claveFecha(val);
   const p = iso.split("-");
-  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(val || "");
-}
-
-function mesClave(val, fechaVal) {
-  if (val) {
-    const s = String(val).trim();
-    if (/^\d{4}-\d{2}/.test(s)) return s.substring(0, 7);
-  }
-  const f = claveFecha(fechaVal);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(f)) return f.substring(0, 7);
-  if (val) {
-    const dObj = new Date(String(val).trim());
-    if (!isNaN(dObj.getTime())) {
-      return `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, "0")}`;
-    }
-  }
-  return "";
-}
-
-function normalizarEstado(val) {
-  return String(val || "").trim();
-}
-
-function normalizarObraTexto(val) {
-  const s = String(val || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\./g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (s === "lo" || s === "l o" || s.includes("los olivos") || s.includes("central")) return "Los Olivos";
-  if (s === "lh" || s === "l h" || s.includes("heraldos")) return "Los Heraldos";
-  if (s.includes("belaunde")) return "Belaunde";
-  if (s === "na" || s === "n a" || s.includes("nuevo amanecer") || s.includes("amanecer")) return "Nuevo Amanecer";
-  if (s === "sjl" || s === "s j l" || s.includes("san juan")) return "SJL";
-  return String(val || "").trim();
-}
-
-function obtenerViernesMasReciente(fechaBase) {
-  const d = new Date(fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate());
-  const diff = (d.getDay() + 2) % 7;
-  d.setDate(d.getDate() - diff);
-  return d;
-}
-
-function inicializarSelectorSoloViernes() {
-  const ahora = new Date();
-  const viernesInicial = obtenerViernesMasReciente(ahora);
-  const inputEl = document.getElementById("reg-fecha");
-  if (!inputEl) return;
-
-  if (typeof flatpickr === "function") {
-    pickerViernes = flatpickr(inputEl, {
-      locale: (window.flatpickr && flatpickr.l10ns && flatpickr.l10ns.es) ? flatpickr.l10ns.es : "default",
-      dateFormat: "Y-m-d",
-      altInput: true,
-      altFormat: "d/m/Y",
-      altInputClass: "w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white cursor-pointer",
-      defaultDate: viernesInicial,
-      disableMobile: true,
-      enable: [
-        function(date) {
-          return date.getDay() === 5;
-        }
-      ],
-      onChange: function() {
-        cargarFormularioFecha();
-      }
-    });
-  } else {
-    inputEl.value = fechaLocalIso(viernesInicial);
-  }
-}
-
-/* =========================================================
-   3. INICIO, AUTENTICACIÓN Y CONEXIÓN GOOGLE SHEETS
-   ========================================================= */
-window.onload = () => {
-  cargarCacheVisitas();
-  inicializarSelectorSoloViernes();
-  guardarStorageSeguro("adalpe_url", URL_SCRIPT_FIJA);
-  const pinGuardado = leerStorageSeguro("adalpe_pin");
-  const inp = document.getElementById("input-pin");
-  if (inp) {
-    if (pinGuardado) inp.value = pinGuardado;
-    inp.focus();
-  }
-};
-
-function resetBotonLogin() {
-  const btn = document.getElementById("btn-ingresar");
-  if (btn) {
-    btn.disabled = false;
-    btn.textContent = "Ingresar";
-  }
-}
-
-function conectarSistema() {
-  const inp = document.getElementById("input-pin");
-  const errEl = document.getElementById("login-error");
-  const pin = inp.value.trim();
-
-  if (!pin) {
-    errEl.textContent = "Escribe la clave de acceso para ingresar.";
-    errEl.classList.remove("hidden");
-    inp.focus();
-    return;
-  }
-
-  memoriaPin = pin;
-  errEl.classList.add("hidden");
-  guardarStorageSeguro("adalpe_url", URL_SCRIPT_FIJA);
-  guardarStorageSeguro("adalpe_pin", pin);
-
-  const btn = document.getElementById("btn-ingresar");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Conectando...";
-  }
-
-  cargarDatos(pin);
-}
-
-function extraerJsonDeRespuesta(rawText) {
-  const txt = String(rawText || "").trim();
-  if (!txt) return null;
-  if (txt.startsWith("{")) return JSON.parse(txt);
-  const match = txt.match(/^[a-zA-Z0-9_.$]+\s*\(([\s\S]*)\)\s*;?\s*$/);
-  if (match && match[1]) {
-    return JSON.parse(match[1]);
-  }
-  return null;
-}
-
-function procesarDatosRecibidos(data, errEl) {
-  if (!data || data.status !== "ok") {
-    errEl.textContent = (data && data.message) || "Clave incorrecta o acceso denegado.";
-    errEl.classList.remove("hidden");
-    document.getElementById("login-screen").classList.remove("hidden");
-    return;
-  }
-
-  DB = normalizarDB(data);
-  document.getElementById("login-screen").classList.add("hidden");
-  const dockEl = document.getElementById("floating-dock");
-  if (dockEl && !document.body.classList.contains("presentation-mode")) {
-    dockEl.style.display = "flex";
-  }
-}
-
-function cargarDatos(pinOverride) {
-  const url = getUrlActiva();
-  const pin = (
-    pinOverride !== undefined
-      ? pinOverride
-      : (memoriaPin || leerStorageSeguro("adalpe_pin") || document.getElementById("input-pin").value.trim())
-  );
-  const errEl = document.getElementById("login-error");
-  const loginVisible = !document.getElementById("login-screen").classList.contains("hidden");
-
-  if (loginVisible) {
-    errEl.classList.add("hidden");
-  }
-
-  if (activeLoginTimeout) {
-    clearTimeout(activeLoginTimeout);
-    activeLoginTimeout = null;
-  }
-
-  const sep = url.includes("?") ? "&" : "?";
-  const baseQuery = `${url}${sep}action=getAll&pin=${encodeURIComponent(pin)}&_=${Date.now()}`;
-  let finalizado = false;
-
-  const limpiar = () => {
-    if (activeLoginTimeout) {
-      clearTimeout(activeLoginTimeout);
-      activeLoginTimeout = null;
-    }
-    resetBotonLogin();
-  };
-
-  const ejecutarJsonp = () => {
-    if (finalizado) return;
-    const cbName = "adalpeCallback_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-    const script = document.createElement("script");
-
-    const limpiarScript = () => {
-      try { delete window[cbName]; } catch (e) {}
-      if (script.parentNode) script.remove();
-    };
-
-    activeLoginTimeout = setTimeout(() => {
-      if (finalizado) return;
-      finalizado = true;
-      limpiarScript();
-      limpiar();
-      if (!document.getElementById("login-screen").classList.contains("hidden")) {
-        errEl.textContent = "Tiempo de espera agotado. Si estás en el navegador interno de una app, ábrelo en Safari.";
-        errEl.classList.remove("hidden");
-      }
-    }, 12000);
-
-    window[cbName] = (data) => {
-      if (finalizado) return;
-      finalizado = true;
-      limpiarScript();
-      limpiar();
-      procesarDatosRecibidos(data, errEl);
-    };
-
-    script.onerror = () => {
-      if (finalizado) return;
-      finalizado = true;
-      limpiarScript();
-      limpiar();
-      if (!document.getElementById("login-screen").classList.contains("hidden")) {
-        errEl.textContent = "El navegador bloqueó la conexión. Ábrelo directamente en Safari y verifica que el script esté público.";
-        errEl.classList.remove("hidden");
-      }
-    };
-
-    script.src = `${baseQuery}&callback=${cbName}`;
-    document.body.appendChild(script);
-  };
-
-  if (window.fetch) {
-    fetch(baseQuery, {
-      method: "GET",
-      cache: "no-store",
-      credentials: "omit",
-      referrerPolicy: "no-referrer"
-    })
-      .then(res => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.text();
-      })
-      .then(txt => {
-        if (finalizado) return;
-        const parsed = extraerJsonDeRespuesta(txt);
-        if (parsed) {
-          finalizado = true;
-          limpiar();
-          procesarDatosRecibidos(parsed, errEl);
-        } else {
-          ejecutarJsonp();
-        }
-      })
-      .catch(() => {
-        ejecutarJsonp();
-      });
-  } else {
-    ejecutarJsonp();
-  }
-}
-
-function enviarAccion(payload) {
-  return new Promise((resolve) => {
-    const url = getUrlActiva();
-    const pin = memoriaPin || leerStorageSeguro("adalpe_pin") || document.getElementById("input-pin").value.trim();
-    const sep = url.includes("?") ? "&" : "?";
-    const encoded = encodeURIComponent(JSON.stringify({ ...payload, pin }));
-    const baseUrl = `${url}${sep}action=${encodeURIComponent(payload.action)}&pin=${encodeURIComponent(pin)}&fecha=${encodeURIComponent(payload.fecha || "")}&payload=${encoded}&_=${Date.now()}`;
+  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(val \vert{}\vert{} ""); }  function mesClave(val, fechaVal) { if (val) { const s = String(val).trim(); if (/^\d{4}-\d{2}/.test(s)) return s.substring(0, 7); } const f = claveFecha(fechaVal); if (/^\d{4}-\d{2}-\d{2}$/.test(f)) return f.substring(0, 7); if (val) { const dObj = new Date(String(val).trim()); if (!isNaN(dObj.getTime())) { return `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, "0")}`; } } return ""; }  function normalizarEstado(val) { return String(val \vert{}\vert{} "").trim(); }  function normalizarObraTexto(val) { const s = String(val \vert{}\vert{} "") .toLowerCase() .normalize("NFD") .replace(/[\u0300-\u036f]/g, "") .replace(/\./g, "") .replace(/\s+/g, " ") .trim();  if (s === "lo" \vert{}\vert{} s === "l o" \vert{}\vert{} s.includes("los olivos") \vert{}\vert{} s.includes("central")) return "Los Olivos"; if (s === "lh" \vert{}\vert{} s === "l h" \vert{}\vert{} s.includes("heraldos")) return "Los Heraldos"; if (s.includes("belaunde")) return "Belaunde"; if (s === "na" \vert{}\vert{} s === "n a" \vert{}\vert{} s.includes("nuevo amanecer") \vert{}\vert{} s.includes("amanecer")) return "Nuevo Amanecer"; if (s === "sjl" \vert{}\vert{} s === "s j l" \vert{}\vert{} s.includes("san juan")) return "SJL"; return String(val \vert{}\vert{} "").trim(); }  function obtenerViernesMasReciente(fechaBase) { const d = new Date(fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate()); const diff = (d.getDay() + 2) \% 7; d.setDate(d.getDate() - diff); return d; }  function inicializarSelectorSoloViernes() { const ahora = new Date(); const viernesInicial = obtenerViernesMasReciente(ahora); const inputEl = document.getElementById("reg-fecha"); if (!inputEl) return;  if (typeof flatpickr === "function") { pickerViernes = flatpickr(inputEl, { locale: (window.flatpickr && flatpickr.l10ns && flatpickr.l10ns.es) ? flatpickr.l10ns.es : "default", dateFormat: "Y-m-d", altInput: true, altFormat: "d/m/Y", altInputClass: "w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold bg-white cursor-pointer", defaultDate: viernesInicial, disableMobile: true, enable: [ function(date) { return date.getDay() === 5; } ], onChange: function() { cargarFormularioFecha(); } }); } else { inputEl.value = fechaLocalIso(viernesInicial); } }  /* ========================================================= 3. INICIO, AUTENTICACIÓN Y CONEXIÓN GOOGLE SHEETS ========================================================= */ window.onload = () => { cargarCacheVisitas(); inicializarSelectorSoloViernes(); guardarStorageSeguro("adalpe_url", URL_SCRIPT_FIJA); const pinGuardado = leerStorageSeguro("adalpe_pin"); const inp = document.getElementById("input-pin"); if (inp) { if (pinGuardado) inp.value = pinGuardado; inp.focus(); } };  function resetBotonLogin() { const btn = document.getElementById("btn-ingresar"); if (btn) { btn.disabled = false; btn.textContent = "Ingresar"; } }  function conectarSistema() { const inp = document.getElementById("input-pin"); const errEl = document.getElementById("login-error"); const pin = inp.value.trim();  if (!pin) { errEl.textContent = "Escribe la clave de acceso para ingresar."; errEl.classList.remove("hidden"); inp.focus(); return; }  memoriaPin = pin; errEl.classList.add("hidden"); guardarStorageSeguro("adalpe_url", URL_SCRIPT_FIJA); guardarStorageSeguro("adalpe_pin", pin);  const btn = document.getElementById("btn-ingresar"); if (btn) { btn.disabled = true; btn.textContent = "Conectando..."; }  cargarDatos(pin); }  function extraerJsonDeRespuesta(rawText) { const txt = String(rawText \vert{}\vert{} "").trim(); if (!txt) return null; if (txt.startsWith("{")) return JSON.parse(txt); const match = txt.match(/^[a-zA-Z0-9_.$]+\s*\(([\s\S]*)\)\s*;?\s*$/); if (match && match[1]) { return JSON.parse(match[1]); } return null; }  function procesarDatosRecibidos(data, errEl) { if (!data \vert{}\vert{} data.status !== "ok") { errEl.textContent = (data && data.message) \vert{}\vert{} "Clave incorrecta o acceso denegado."; errEl.classList.remove("hidden"); document.getElementById("login-screen").classList.remove("hidden"); return; }  DB = normalizarDB(data); document.getElementById("login-screen").classList.add("hidden"); const dockEl = document.getElementById("floating-dock"); if (dockEl && !document.body.classList.contains("presentation-mode")) { dockEl.style.display = "flex"; }  try { inicializarFiltros(); renderDashboard(); poblarSelectorResumenSemanal(); renderResumenSemanal(); renderWidgetClases(); cargarFormularioFecha(); renderCuotas(); renderMatriculados(); } catch (err) { console.error("Error al renderizar:", err); } }  function cargarDatos(pinOverride) { const url = getUrlActiva(); const pin = ( pinOverride !== undefined ? pinOverride : (memoriaPin \vert{}\vert{} leerStorageSeguro("adalpe_pin") \vert{}\vert{} document.getElementById("input-pin").value.trim()) ); const errEl = document.getElementById("login-error"); const loginVisible = !document.getElementById("login-screen").classList.contains("hidden");  if (loginVisible) { errEl.classList.add("hidden"); }  if (activeLoginTimeout) { clearTimeout(activeLoginTimeout); activeLoginTimeout = null; }  const sep = url.includes("?") ? "&" : "?"; const baseQuery = `${url}${sep}action=getAll&pin=${encodeURIComponent(pin)}&_=${Date.now()}`; let finalizado = false;  const limpiar = () => { if (activeLoginTimeout) { clearTimeout(activeLoginTimeout); activeLoginTimeout = null; } resetBotonLogin(); };  const ejecutarJsonp = () => { if (finalizado) return; const cbName = "adalpeCallback_" + Date.now() + "_" + Math.floor(Math.random() * 10000); const script = document.createElement("script");  const limpiarScript = () => { try { delete window[cbName]; } catch (e) {} if (script.parentNode) script.remove(); };  activeLoginTimeout = setTimeout(() => { if (finalizado) return; finalizado = true; limpiarScript(); limpiar(); if (!document.getElementById("login-screen").classList.contains("hidden")) { errEl.textContent = "Tiempo de espera agotado. Si estás en el navegador interno de una app, ábrelo en Safari."; errEl.classList.remove("hidden"); } }, 12000);  window[cbName] = (data) => { if (finalizado) return; finalizado = true; limpiarScript(); limpiar(); procesarDatosRecibidos(data, errEl); };  script.onerror = () => { if (finalizado) return; finalizado = true; limpiarScript(); limpiar(); if (!document.getElementById("login-screen").classList.contains("hidden")) { errEl.textContent = "El navegador bloqueó la conexión. Ábrelo directamente en Safari y verifica que el script esté público."; errEl.classList.remove("hidden"); } };  script.src = `${baseQuery}&callback=${cbName}`; document.body.appendChild(script); };  if (window.fetch) { fetch(baseQuery, { method: "GET", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" }) .then(res => { if (!res.ok) throw new Error("HTTP " + res.status); return res.text(); }) .then(txt => { if (finalizado) return; const parsed = extraerJsonDeRespuesta(txt); if (parsed) { finalizado = true; limpiar(); procesarDatosRecibidos(parsed, errEl); } else { ejecutarJsonp(); } }) .catch(() => { ejecutarJsonp(); }); } else { ejecutarJsonp(); } }  function enviarAccion(payload) { return new Promise((resolve) => { const url = getUrlActiva(); const pin = memoriaPin \vert{}\vert{} leerStorageSeguro("adalpe_pin") \vert{}\vert{} document.getElementById("input-pin").value.trim(); const sep = url.includes("?") ? "&" : "?"; const encoded = encodeURIComponent(JSON.stringify({ ...payload, pin })); const baseUrl = `${url}${sep}action=${encodeURIComponent(payload.action)}&pin=${encodeURIComponent(pin)}&fecha=${encodeURIComponent(payload.fecha || "")}&payload=${encoded}&_=${Date.now()}`;
 
     let resuelto = false;
     const finalizar = (respObj) => {
@@ -431,11 +164,9 @@ function enviarAccion(payload) {
    ========================================================= */
 function cambiarTab(tab) {
   ["dashboard", "asistencia", "cuotas", "matriculados"].forEach(t => {
-    document.getElementById(`view-${t}`).classList.add("hidden");
-    document.getElementById(`tab-${t}`).classList.remove("tab-active");
+    document.getElementById(`view-${t}`).classList.add("hidden"); document.getElementById(`tab-${t}`).classList.remove("tab-active");
   });
-  document.getElementById(`view-${tab}`).classList.remove("hidden");
-  document.getElementById(`tab-${tab}`).classList.add("tab-active");
+  document.getElementById(`view-${tab}`).classList.remove("hidden"); document.getElementById(`tab-${tab}`).classList.add("tab-active");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -580,12 +311,11 @@ function crearGraficoLineaReal(canvasId, instanceRef, labelText, dataArr, colorH
             label: (ctx) => {
               const idx = ctx.dataIndex;
               const val = ctx.parsed.y;
-              if (idx === 0) return `${labelText}: ${val}`;
+              if (idx === 0) return `${labelText}:${val}`;
               const prev = dataArr[idx - 1];
               const diff = val - prev;
-              if (diff > 0) return `${labelText}: ${val} (▲ Subió +${diff})`;
-              if (diff < 0) return `${labelText}: ${val} (▼ Bajó ${Math.abs(diff)})`;
-              return `${labelText}: ${val} (Sin cambio)`;
+              if (diff > 0) return `${labelText}:${val} (▲ Subió +${diff})`; if (diff < 0) return `${labelText}: ${val} (▼ Bajó ${Math.abs(diff)})`;
+              return `${labelText}:${val} (Sin cambio)`;
             }
           }
         }
@@ -602,7 +332,7 @@ function actualizarTextoLineaEstado(elId, arr, unidad) {
     return;
   }
   if (arr.length === 1) {
-    el.textContent = `Actual: ${arr[0]} ${unidad}`;
+    el.textContent = `Actual: ${arr[0]}${unidad}`;
     return;
   }
   const diff = arr[arr.length - 1] - arr[arr.length - 2];
@@ -667,64 +397,10 @@ function renderDashboard() {
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
 
   document.getElementById("kpi-presentes").textContent = pres;
-  document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
-  document.getElementById("kpi-evangelizados").textContent = totEvang;
-  document.getElementById("kpi-tratados").textContent = totTrat;
-  document.getElementById("kpi-just").textContent = just;
-  document.getElementById("kpi-injust").textContent = inj;
-  document.getElementById("kpi-visitas").textContent = vis;
-  document.getElementById("kpi-activos").textContent = activos;
-
-  const groupKey = mes === "TODOS" ? "MES" : "FECHA";
-  const unidadRef = groupKey === "MES" ? "mes anterior" : "semana anterior";
-
-  const claves = [...new Set([
-    ...DB.asistencia
-      .filter(r => (mes === "TODOS" || mesClave(r.Anio_Mes, r.Fecha) === mes) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-      .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)),
-    ...DB.evangelismo
-      .filter(r => (mes === "TODOS" || mesClave(r.Anio_Mes, r.Fecha) === mes) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-      .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha))
-  ].filter(Boolean))].sort();
-
-  const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c);
-  const coincideClave = (r, c) => (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === c;
-
-  const seriePres = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo" &&
-    Number(r.Codigo) === 1
-  ).length);
-
-  const serieJust = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo" &&
-    Number(r.Codigo) === 2
-  ).length);
-
-  const serieInj = claves.map(c => DB.asistencia.filter(r =>
-    coincideClave(r, c) &&
-    (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo" &&
-    Number(r.Codigo) === 0
-  ).length);
-
-  const serieEv = claves.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Evangelizados) || 0), 0));
-
-  const serieTr = claves.map(c => DB.evangelismo
-    .filter(r => coincideClave(r, c) && (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra))
-    .reduce((a, b) => a + (Number(b.Tratados_Entregados) || 0), 0));
-
-  const fmtDelta = (arr, unidad) => {
-    if (arr.length < 2) return `vs. ${unidadRef}: —`;
+  document.getElementById("kpi-pct-asistencia").textContent = `${pct}\%`; document.getElementById("kpi-evangelizados").textContent = totEvang; document.getElementById("kpi-tratados").textContent = totTrat; document.getElementById("kpi-just").textContent = just; document.getElementById("kpi-injust").textContent = inj; document.getElementById("kpi-visitas").textContent = vis; document.getElementById("kpi-activos").textContent = activos;  const groupKey = mes === "TODOS" ? "MES" : "FECHA"; const unidadRef = groupKey === "MES" ? "mes anterior" : "semana anterior";  const claves = [...new Set([ ...DB.asistencia .filter(r => (mes === "TODOS" \vert{}\vert{} mesClave(r.Anio_Mes, r.Fecha) === mes) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra)) .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)), ...DB.evangelismo .filter(r => (mes === "TODOS" \vert{}\vert{} mesClave(r.Anio_Mes, r.Fecha) === mes) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra)) .map(r => groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) ].filter(Boolean))].sort();  const labels = claves.map(c => groupKey === "FECHA" ? fechaDMA(c) : c); const coincideClave = (r, c) => (groupKey === "MES" ? mesClave(r.Anio_Mes, r.Fecha) : claveFecha(r.Fecha)) === c;  const seriePres = claves.map(c => DB.asistencia.filter(r => coincideClave(r, c) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra) && estadosPorId[String(r.ID_Hermano \vert{}\vert{} "").trim()] !== "Inactivo" && Number(r.Codigo) === 1 ).length);  const serieJust = claves.map(c => DB.asistencia.filter(r => coincideClave(r, c) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra) && estadosPorId[String(r.ID_Hermano \vert{}\vert{} "").trim()] !== "Inactivo" && Number(r.Codigo) === 2 ).length);  const serieInj = claves.map(c => DB.asistencia.filter(r => coincideClave(r, c) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra) && estadosPorId[String(r.ID_Hermano \vert{}\vert{} "").trim()] !== "Inactivo" && Number(r.Codigo) === 0 ).length);  const serieEv = claves.map(c => DB.evangelismo .filter(r => coincideClave(r, c) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra)) .reduce((a, b) => a + (Number(b.Evangelizados) \vert{}\vert{} 0), 0));  const serieTr = claves.map(c => DB.evangelismo .filter(r => coincideClave(r, c) && (obra === "TODAS" \vert{}\vert{} normalizarObraTexto(r.Obra) === obra)) .reduce((a, b) => a + (Number(b.Tratados_Entregados) \vert{}\vert{} 0), 0));  const fmtDelta = (arr, unidad) => { if (arr.length < 2) return `vs. ${unidadRef}: —`;
     const diff = arr[arr.length - 1] - arr[arr.length - 2];
     return diff >= 0
-      ? `▲ Subió +${diff} ${unidad} vs. ${unidadRef}`
-      : `▼ Bajó ${Math.abs(diff)} ${unidad} vs. ${unidadRef}`;
+      ? `▲ Subió +${diff}${unidad} vs. ${unidadRef}` : `▼ Bajó ${Math.abs(diff)} ${unidad} vs.${unidadRef}`;
   };
   document.getElementById("kpi-var-asistencia").textContent = fmtDelta(seriePres, "presentes");
   document.getElementById("kpi-var-evang").textContent = fmtDelta(serieEv, "evangelizados");
@@ -894,7 +570,7 @@ ASISTENCIA CAMPAÑA GENERAL
 
 Matriculados: ${matriculadosTotal}
 Presentes total: ${presentes.length}
-Faltas: ${faltasTotal} (justificadas ${just})
+Faltas: ${faltasTotal} (justificadas${just})
 
 LO: ${lo}
 LH: ${lh}
@@ -929,7 +605,7 @@ Evangelizados congregaciones: ${evCong}
     </div>
     <div class="flex justify-between"><span>Matriculados</span><b>${pad2(matriculadosTotal)}</b></div>
     <div class="flex justify-between text-emerald-700 font-bold"><span>Presentes total</span><span>${pad2(presentes.length)}</span></div>
-    <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas ${pad2(just)})</span></div>
+    <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas${pad2(just)})</span></div>
     <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
       <div class="flex justify-between"><span>L O</span><b>${pad2(lo)}</b></div>
       <div class="flex justify-between"><span>L H</span><b>${pad2(lh)}</b></div>
@@ -1017,7 +693,7 @@ function renderWidgetClases() {
       <div class="bg-white p-2.5 rounded-lg border border-red-200 flex items-center justify-between gap-2 shadow-sm">
         <div>
           <p class="font-bold text-slate-900">${m.Nombres_Apellidos}</p>
-          <p class="text-[11px] text-red-700">${m.Obra} • ${detalle}</p>
+          <p class="text-[11px] text-red-700">${m.Obra} •${detalle}</p>
         </div>
         <button type="button" onclick="aprobarHermano('${m.ID}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded transition">
           Aprobar
@@ -1103,280 +779,4 @@ function renderListaAsistencia() {
           <div>
             <span class="text-xs font-bold text-slate-400 mr-2">${m.ID}</span>
             <span class="text-sm font-bold text-slate-700">${m.Nombres_Apellidos}</span>
-            <span class="ml-2 text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${m.Obra}</span>
-          </div>
-          <span class="text-xs font-bold text-red-700 bg-red-100 px-3 py-1 rounded-full">
-            Bloqueado • En Curso de Evangelismo
-          </span>
-        </div>
-      `;
-    }
-    const st = formState[m.ID] || { codigo: null, observacion: "" };
-    return `
-      <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
-        <div class="min-w-[200px]">
-          <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
-          <span class="text-sm font-semibold text-slate-800">${m.Nombres_Apellidos}</span>
-          <span class="ml-2 text-[11px] text-slate-500">(${m.Obra})</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5">
-          ${[
-            { c: 1, lbl: "1 • Presente", cls: "bg-emerald-600 text-white" },
-            { c: 2, lbl: "2 • Justif.", cls: "bg-amber-500 text-white" },
-            { c: 0, lbl: "0 • Injust.", cls: "bg-red-600 text-white" }
-          ].map(btn => `
-            <button type="button" onclick="setCodigo('${m.ID}', ${btn.c})"
-              class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
-              ${btn.lbl}
-            </button>
-          `).join("")}
-          <input type="text" value="${st.observacion}" onchange="setObs('${m.ID}', this.value)" placeholder="Nota..." class="border border-slate-200 rounded px-2 py-1 text-xs w-full sm:w-32 mt-1 sm:mt-0 sm:ml-2" />
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function setCodigo(id, cod) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "" };
-  formState[id].codigo = (formState[id].codigo === cod) ? null : cod;
-  renderListaAsistencia();
-}
-
-function setObs(id, txt) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "" };
-  formState[id].observacion = txt;
-}
-
-async function guardarSoloAsistencia() {
-  const fecha = claveFecha(document.getElementById("reg-fecha").value);
-  const obraFiltro = document.getElementById("reg-obra").value;
-
-  const activosFiltrados = DB.matriculados
-    .filter(m => normalizarEstado(m.Estado) === "Activo" && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
-
-  const sinMarcar = activosFiltrados.filter(m => !formState[m.ID] || formState[m.ID].codigo === null || formState[m.ID].codigo === undefined);
-  if (sinMarcar.length > 0) {
-    alert(`Todavía hay ${sinMarcar.length} hermano(s) sin marcar asistencia (por ejemplo: ${sinMarcar[0].Nombres_Apellidos}).`);
-    return;
-  }
-
-  const btn = document.getElementById("btn-guardar-asis");
-  btn.disabled = true;
-  btn.textContent = "Guardando...";
-
-  const registros = activosFiltrados.map(m => ({
-    id_hermano: m.ID,
-    nombre: m.Nombres_Apellidos,
-    obra: m.Obra,
-    codigo: formState[m.ID].codigo,
-    observacion: formState[m.ID].observacion || ""
-  }));
-
-  const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
-  btn.disabled = false;
-  btn.textContent = "Guardar Asistencia del Viernes";
-  if (!resp || resp.status !== "error") {
-    alert("¡Asistencia del viernes guardada en Google Sheets!");
-  }
-}
-
-async function guardarSoloEvangelismo() {
-  const btn = document.getElementById("btn-guardar-evang");
-  btn.disabled = true;
-  btn.textContent = "Guardando...";
-  const fecha = claveFecha(document.getElementById("reg-fecha").value);
-
-  const evangelismo = OBRAS.map(o => {
-    const visNum = Number(document.getElementById(`vis-${o}`).value) || 0;
-    visitasCache[`${fecha}__${o}`] = visNum;
-    return {
-      obra: o,
-      evangelizados: document.getElementById(`ev-${o}`).value,
-      tratados: document.getElementById(`tr-${o}`).value,
-      visitas: visNum
-    };
-  });
-  guardarCacheVisitas();
-
-  const resp = await enviarAccion({ action: "saveEvangelismo", fecha, evangelismo });
-  btn.disabled = false;
-  btn.textContent = "Guardar Evangelizados, Tratados y Visitas";
-  if (!resp || resp.status !== "error") {
-    alert("¡Evangelizados, tratados y visitas guardados!");
-  }
-}
-
-/* =========================================================
-   8. CONTROL DE CUOTAS
-   ========================================================= */
-function renderCuotas() {
-  const thead = document.getElementById("cuotas-thead");
-  thead.innerHTML = `<th class="px-3 py-3 sticky left-0 bg-slate-800">Hermano</th><th class="px-3 py-3">Obra</th>` +
-    PERIODOS_CUOTAS.map(p => `<th class="px-2 py-3 text-center">${p.slice(2)}</th>`).join("") +
-    `<th class="px-3 py-3 text-right">Total S/</th>`;
-
-  let totalGlobal = 0;
-  const tbody = document.getElementById("cuotas-tbody");
-  tbody.innerHTML = DB.cuotas.map(c => {
-    let countP = 0;
-    const cells = PERIODOS_CUOTAS.map(p => {
-      const isPaid = String(c[p] || "").trim().toUpperCase() === "P";
-      if (isPaid) countP++;
-      return `
-        <td class="px-1.5 py-2 text-center">
-          <button type="button" onclick="toggleCuota('${c.ID_Hermano}', '${p}', ${!isPaid})"
-            class="w-7 h-7 rounded font-bold transition ${isPaid ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}">
-            ${isPaid ? 'P' : '·'}
-          </button>
-        </td>
-      `;
-    }).join("");
-    const monto = countP * 2;
-    totalGlobal += monto;
-    return `
-      <tr class="hover:bg-slate-50">
-        <td class="px-3 py-2 font-semibold sticky left-0 bg-white">${c.Nombres_Apellidos}</td>
-        <td class="px-3 py-2 text-slate-500">${c.Obra}</td>
-        ${cells}
-        <td class="px-3 py-2 text-right font-bold text-emerald-700">S/ ${monto.toFixed(2)}</td>
-      </tr>
-    `;
-  }).join("");
-  document.getElementById("total-recaudado-global").textContent = `S/ ${totalGlobal.toFixed(2)}`;
-}
-
-async function toggleCuota(idHermano, periodo, pagado) {
-  const row = DB.cuotas.find(c => c.ID_Hermano === idHermano);
-  if (row) row[periodo] = pagado ? "P" : "";
-  renderCuotas();
-  await enviarAccion({ action: "toggleCuota", id_hermano: idHermano, periodo, pagado });
-}
-
-/* =========================================================
-   9. MATRICULADOS Y ESTADOS
-   ========================================================= */
-async function cambiarEstadoCursoHermano(idHermano, opcion) {
-  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
-  if (!hermano) return;
-
-  let nuevoEstado = "Activo";
-  let motivo = "";
-
-  if (opcion === "SI") {
-    nuevoEstado = "En Clases";
-    motivo = "Marcado en curso de evangelismo";
-  } else if (opcion === "INACTIVO") {
-    nuevoEstado = "Inactivo";
-    motivo = "Inactivo (retirado por inasistencia a cursos/evangelismo)";
-  } else {
-    nuevoEstado = "Activo";
-    motivo = "";
-  }
-
-  hermano.Estado = nuevoEstado;
-  hermano.Motivo_Clases = motivo;
-
-  renderWidgetClases();
-  renderMatriculados();
-  renderListaAsistencia();
-
-  await enviarAccion({
-    action: "setEstadoHermano",
-    id_hermano: idHermano,
-    estado: nuevoEstado,
-    motivo: motivo
-  });
-}
-
-async function aprobarHermano(id) {
-  if (!confirm("¿Confirmas que este hermano aprobó las clases de evangelismo y vuelve a la campaña?")) return;
-  await enviarAccion({ action: "aprobarHermano", id_hermano: id });
-}
-
-function obtenerMotivoHermano(m, inj, just) {
-  const est = normalizarEstado(m.Estado);
-  const motivoSheet = String(m.Motivo_Clases || "").trim();
-  if (est === "Inactivo") return "Inactivo (retirado por inasistencia a cursos/evangelismo)";
-  if (est === "En Clases") return motivoSheet || "En curso de evangelismo";
-  if (inj >= 3) return "Alcanzó 3 faltas injust. en el mes";
-  if (just >= 4) return "Alcanzó 4 faltas just. en el mes";
-  if (inj === 2) return "2 faltas injust. en el mes";
-  if (just >= 3) return `${just} faltas just. en el mes`;
-  if (inj === 1) return "1 falta injust. en el mes";
-  if (just > 0) return `${just} falta(s) just. en el mes`;
-  return motivoSheet || "Sin faltas en el mes";
-}
-
-function renderMatriculados() {
-  const tbody = document.getElementById("matriculados-tbody");
-  tbody.innerHTML = DB.matriculados.map(m => {
-    const est = normalizarEstado(m.Estado);
-    const inj = Number(m.Injustificadas_Mes_Actual) || 0;
-    const just = Number(m.Justificadas_Mes_Actual) || 0;
-
-    const opcionActual = est === "En Clases" ? "SI" : (est === "Inactivo" ? "INACTIVO" : "ACTIVO");
-
-    const badgeEst = est === "Activo"
-      ? "bg-emerald-100 text-emerald-800"
-      : est === "En Clases"
-        ? "bg-red-100 text-red-800"
-        : "bg-slate-200 text-slate-600";
-
-    let faltasHtml;
-    if (est === "Inactivo") {
-      faltasHtml = `<span class="text-slate-400 italic">No aplica (Inactivo)</span>`;
-    } else {
-      const clsInj = inj === 0
-        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-        : inj === 1
-          ? "bg-amber-100 text-amber-800 border-amber-300"
-          : "bg-red-100 text-red-800 border-red-300";
-
-      const clsJust = just === 0
-        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-        : (just === 1 || just === 2)
-          ? "bg-amber-100 text-amber-800 border-amber-300"
-          : "bg-red-100 text-red-800 border-red-300";
-
-      faltasHtml = `
-        <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsInj}">Injust: ${inj}</span>
-        <span class="mx-1 text-slate-400">|</span>
-        <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsJust}">Just: ${just}</span>
-      `;
-    }
-
-    const motivoTexto = obtenerMotivoHermano(m, inj, just);
-
-    return `
-      <tr class="hover:bg-slate-50">
-        <td class="px-4 py-2.5 font-mono text-slate-500">${m.ID}</td>
-        <td class="px-4 py-2.5 font-semibold">${m.Nombres_Apellidos}</td>
-        <td class="px-4 py-2.5">${m.Obra}</td>
-        <td class="px-4 py-2.5">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeEst}">
-              ${est}
-            </span>
-            <select onchange="cambiarEstadoCursoHermano('${m.ID}', this.value)"
-              class="border border-slate-300 rounded px-2 py-1 text-[11px] font-semibold bg-white text-slate-800">
-              <option value="ACTIVO" ${opcionActual === "ACTIVO" ? "selected" : ""}>En curso: No (Activo)</option>
-              <option value="SI" ${opcionActual === "SI" ? "selected" : ""}>En curso: Sí</option>
-              <option value="INACTIVO" ${opcionActual === "INACTIVO" ? "selected" : ""}>Inactivo</option>
-            </select>
-          </div>
-        </td>
-        <td class="px-4 py-2.5">${faltasHtml}</td>
-        <td class="px-4 py-2.5 text-slate-600">${motivoTexto}</td>
-      </tr>
-    `;
-  }).join("");
-}
-
-async function agregarHermano() {
-  const nombre = document.getElementById("nuevo-nombre").value.trim();
-  const obra = document.getElementById("nuevo-obra").value;
-  if (!nombre) return;
-  document.getElementById("nuevo-nombre").value = "";
-  await enviarAccion({ action: "addHermano", nombre, obra });
-}
+            <span class="ml-2 text
