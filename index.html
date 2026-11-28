@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-  <link rel="stylesheet" href="styles.css?v=1" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body class="text-slate-800">
 
@@ -349,23 +349,25 @@
     </section>
   </main>
 
-  <!-- Pestañas flotantes en el borde derecho a media altura (ocultas hasta ingresar) -->
-  <div id="floating-dock" class="floating-dock" style="display: none;">
+  <!-- Pestañas flotantes en el borde derecho a media altura -->
+  <div id="floating-dock" class="floating-dock" style="position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 900;">
     <button
       type="button"
       id="dock-tab-resumen"
       onclick="togglePanelFlotante('resumen')"
-      class="dock-tab dock-tab-resumen"
+      style="background-color: #1d4ed8; color: #ffffff; writing-mode: vertical-rl;"
+      class="dock-tab"
       title="Abrir Resumen Semanal">
-      RESUMEN
+      Resumen
     </button>
     <button
       type="button"
       id="dock-tab-curso"
       onclick="togglePanelFlotante('curso')"
-      class="dock-tab dock-tab-curso"
+      style="background-color: #dc2626; color: #ffffff; writing-mode: vertical-rl;"
+      class="dock-tab"
       title="Abrir Hermanos en Curso">
-      CURSO
+      Curso
     </button>
   </div>
 
@@ -398,3 +400,16 @@
         <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
         <span class="text-xs font-bold tracking-wide">Curso de Evangelismo</span>
         <span id="badge-count-clases" class="bg-red-950/75 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+      </div>
+      <button type="button" onclick="cerrarPanelFlotante('curso')" title="Ocultar ventana" class="bg-red-950/75 hover:bg-red-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
+        ▸ Ocultar
+      </button>
+    </div>
+    <div id="widget-clases-body" class="p-3 max-h-72 overflow-y-auto space-y-2 bg-red-50/40 text-xs">
+      <p class="text-slate-500 text-center py-2">Ningún hermano marcado en curso de evangelismo.</p>
+    </div>
+  </aside>
+
+  <script src="app.js?v=3"></script>
+</body>
+</html>
