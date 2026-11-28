@@ -243,17 +243,9 @@ function procesarDatosRecibidos(data, errEl) {
 
   DB = normalizarDB(data);
   document.getElementById("login-screen").classList.add("hidden");
-  try {
-    inicializarFiltros();
-    renderDashboard();
-    poblarSelectorResumenSemanal();
-    renderResumenSemanal();
-    renderWidgetClases();
-    cargarFormularioFecha();
-    renderCuotas();
-    renderMatriculados();
-  } catch (err) {
-    console.error("Error al renderizar:", err);
+  const dockEl = document.getElementById("floating-dock");
+  if (dockEl && !document.body.classList.contains("presentation-mode")) {
+    dockEl.style.display = "flex";
   }
 }
 
@@ -466,7 +458,8 @@ function togglePresentacion() {
   } else {
     if (headerEl) headerEl.style.display = "";
     if (navEl) navEl.style.display = "";
-    if (dockEl) dockEl.style.display = "flex";
+    const loginOculto = document.getElementById("login-screen").classList.contains("hidden");
+    if (dockEl) dockEl.style.display = loginOculto ? "flex" : "none";
     if (exitBtn) exitBtn.style.display = "none";
   }
 }
