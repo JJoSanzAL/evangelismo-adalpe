@@ -828,7 +828,7 @@ function poblarSelectorResumenSemanal() {
   if (!sel) return;
   const prev = sel.value;
   sel.innerHTML = fechas.slice().reverse().map(f =>
-    `<option value="${f}">Semana ${fechaDMA(f)}</option>`
+    `<option value="${f}">Fecha ${fechaDMA(f)}</option>`
   ).join("");
   if (prev && fechas.includes(prev)) {
     sel.value = prev;
