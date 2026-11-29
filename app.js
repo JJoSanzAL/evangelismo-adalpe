@@ -161,16 +161,23 @@ function obtenerSiguienteViernesIso(fechaBaseIso) {
 function estaBloqueadoEnFecha(hermano, fechaConsultaIso) {
   if (normalizarEstado(hermano.Estado) !== "En Clases") return false;
   const fCurso = claveFecha(hermano.Fecha_Curso);
-  if (!fCurso) return true;
-  if (!fechaConsultaIso) return true;
+  if (!fCurso) return false;
+  if (!fechaConsultaIso) return false;
   return fechaConsultaIso >= fCurso;
 }
 
 function esCandidatoCurso(hermano) {
-  if (normalizarEstado(hermano.Estado) !== "Activo") return false;
+  const est = normalizarEstado(hermano.Estado);
+  if (est === "Inactivo") return false;
   const inj = Number(hermano.Injustificadas_Mes_Actual) || 0;
   const just = Number(hermano.Justificadas_Mes_Actual) || 0;
-  return inj >= 3 || just >= 4;
+  if (est === "Activo") {
+    return inj >= 3 || just >= 4;
+  }
+  if (est === "En Clases") {
+    return !claveFecha(hermano.Fecha_Curso);
+  }
+  return false;
 }
 
 function inicializarSelectorSoloViernes() {
@@ -1149,33 +1156,23 @@ function renderListaAsistencia() {
   const container = document.getElementById("lista-asistencia-body");
 
   container.innerHTML = lista.map(m => {
-    if (estaBloqueadoEnFecha(m, fecha)) {
-      const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
-      return `
-        <div class="px-4 sm:px-5 py-3 bg-red-50/60 flex flex-wrap items-center justify-between gap-2 opacity-80">
-          <div>
-            <span class="text-xs font-bold text-slate-400 mr-2">${m.ID}</span>
-            <span class="text-sm font-bold text-slate-700">${m.Nombres_Apellidos}</span>
-            <span class="ml-2 text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${m.Obra}</span>
-          </div>
-          <span class="text-xs font-bold text-red-700 bg-red-100 px-3 py-1 rounded-full">
-            Bloqueado • En Curso de Evangelismo${fCursoTxt}
-          </span>
-        </div>
-      `;
-    }
-    const st = formState[m.ID] || { codigo: null, observacion: "" };
-    const candidatoBadge = esCandidatoCurso(m)
-      ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
-      : "";
+    const bloqueado = estaBloqueadoEnFecha(m, fecha);
+    const est = normalizarEstado(m.Estado);
+    const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
+    const badgeCurso = est === "En Clases"
+      ? `<span class="ml-2 text-[10px] font-extrabold ${bloqueado ? "bg-red-100 text-red-800 border-red-300" : "bg-amber-100 text-amber-800 border-amber-300"} border px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
+      : (esCandidatoCurso(m)
+        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
+        : "");
 
+    const st = formState[m.ID] || { codigo: null, observacion: "" };
     return `
-      <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
+      <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 ${bloqueado ? "bg-red-50/40" : "hover:bg-slate-50"}">
         <div class="min-w-[200px]">
           <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
           <span class="text-sm font-semibold text-slate-800">${m.Nombres_Apellidos}</span>
           <span class="ml-2 text-[11px] text-slate-500">(${m.Obra})</span>
-          ${candidatoBadge}
+          ${badgeCurso}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${[
@@ -1488,11 +1485,14 @@ function renderCandidatos() {
   container.innerHTML = lista.map(m => {
     const inj = Number(m.Injustificadas_Mes_Actual) || 0;
     const just = Number(m.Justificadas_Mes_Actual) || 0;
-    const razon = inj >= 3 && just >= 4
-      ? `${inj} faltas injust. y ${just} just. en el mes`
-      : inj >= 3
-        ? `${inj} faltas injustificadas en el mes`
-        : `${just} faltas justificadas en el mes`;
+    const est = normalizarEstado(m.Estado);
+    const razon = est === "En Clases"
+      ? `Marcado En Clases sin fecha de corte (${inj} injust. / ${just} just.)`
+      : (inj >= 3 && just >= 4
+        ? `${inj} faltas injust. y ${just} just. en el mes`
+        : inj >= 3
+          ? `${inj} faltas injustificadas en el mes`
+          : `${just} faltas justificadas en el mes`);
 
     return `
       <div class="bg-white p-4 rounded-xl shadow-sm border border-amber-200 space-y-3">
