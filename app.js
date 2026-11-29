@@ -570,25 +570,34 @@ function togglePresentacion() {
 function abrirPanelFlotante(nombre) {
   const panelResumen = document.getElementById("panel-resumen");
   const panelCurso = document.getElementById("panel-curso");
-  panelResumen.classList.add("hidden");
-  panelCurso.classList.add("hidden");
+  const panelMultas = document.getElementById("panel-multas");
+  if (panelResumen) panelResumen.classList.add("hidden");
+  if (panelCurso) panelCurso.classList.add("hidden");
+  if (panelMultas) panelMultas.classList.add("hidden");
 
-  if (nombre === "resumen") {
+  if (nombre === "resumen" && panelResumen) {
     panelResumen.classList.remove("hidden");
     panelAbiertoActual = "resumen";
-  } else if (nombre === "curso") {
+  } else if (nombre === "curso" && panelCurso) {
     panelCurso.classList.remove("hidden");
     panelAbiertoActual = "curso";
+  } else if (nombre === "multas" && panelMultas) {
+    panelMultas.classList.remove("hidden");
+    panelAbiertoActual = "multas";
+    renderWidgetMultas();
   }
 }
 
 function cerrarPanelFlotante(nombre) {
   if (nombre === "resumen") {
-    document.getElementById("panel-resumen").classList.add("hidden");
+    document.getElementById("panel-resumen")?.classList.add("hidden");
     if (panelAbiertoActual === "resumen") panelAbiertoActual = null;
   } else if (nombre === "curso") {
-    document.getElementById("panel-curso").classList.add("hidden");
+    document.getElementById("panel-curso")?.classList.add("hidden");
     if (panelAbiertoActual === "curso") panelAbiertoActual = null;
+  } else if (nombre === "multas") {
+    document.getElementById("panel-multas")?.classList.add("hidden");
+    if (panelAbiertoActual === "multas") panelAbiertoActual = null;
   }
 }
 
