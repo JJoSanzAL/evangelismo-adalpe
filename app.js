@@ -9,7 +9,7 @@ const PERIODOS_CUOTAS = [
   "2027-01", "2027-02"
 ];
 
-let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [] };
+let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [] };
 let formState = {};
 let visitasCache = {};
 let chartAsis = null, chartDona = null, chartEvang = null;
@@ -46,11 +46,23 @@ function leerStorageSeguro(clave) {
 }
 
 function normalizarDB(data) {
+  const rawHist = Array.isArray(data?.historial_inactividad)
+    ? data.historial_inactividad
+    : (Array.isArray(data?.historialInactividad) ? data.historialInactividad : []);
+
   return {
     matriculados: Array.isArray(data?.matriculados) ? data.matriculados : [],
     asistencia: Array.isArray(data?.asistencia) ? data.asistencia : [],
     evangelismo: Array.isArray(data?.evangelismo) ? data.evangelismo : [],
-    cuotas: Array.isArray(data?.cuotas) ? data.cuotas : []
+    cuotas: Array.isArray(data?.cuotas) ? data.cuotas : [],
+    historialInactividad: rawHist.map(h => ({
+      ID_Hermano: String(h.ID_Hermano || h.id_hermano || "").trim(),
+      Nombres_Apellidos: String(h.Nombres_Apellidos || h.nombre || "").trim(),
+      Obra: String(h.Obra || h.obra || "").trim(),
+      Fecha_Inicio: claveFecha(h.Fecha_Inicio || h.fecha_inicio),
+      Fecha_Fin: claveFecha(h.Fecha_Fin || h.fecha_fin),
+      Motivo: String(h.Motivo || h.motivo || "").trim()
+    }))
   };
 }
 
@@ -166,11 +178,40 @@ function estaBloqueadoEnFecha(hermano, fechaConsultaIso) {
   return fechaConsultaIso >= fCurso;
 }
 
+function estaInactivoEnFecha(hermanoOrId, fechaConsultaIso) {
+  const fIso = claveFecha(fechaConsultaIso);
+  if (!fIso) return false;
+
+  const idH = typeof hermanoOrId === "object" && hermanoOrId !== null
+    ? String(hermanoOrId.ID || hermanoOrId.ID_Hermano || "").trim()
+    : String(hermanoOrId || "").trim();
+
+  if (!idH) return false;
+
+  const tramos = (DB.historialInactividad || []).filter(h => String(h.ID_Hermano || "").trim() === idH);
+  if (tramos.length > 0) {
+    return tramos.some(t => {
+      const ini = claveFecha(t.Fecha_Inicio);
+      const fin = claveFecha(t.Fecha_Fin);
+      if (!ini || fIso < ini) return false;
+      if (!fin) return fIso >= ini;
+      return fIso >= ini && fIso < fin;
+    });
+  }
+
+  if (typeof hermanoOrId === "object" && hermanoOrId !== null) {
+    if (normalizarEstado(hermanoOrId.Estado) === "Inactivo") {
+      const fCambio = claveFecha(hermanoOrId.Fecha_Cambio_Estado);
+      return !fCambio || fIso >= fCambio;
+    }
+  }
+
+  return false;
+}
+
 function esCandidatoCurso(hermano) {
   const est = normalizarEstado(hermano.Estado);
   if (est === "Inactivo") return false;
-  const motivo = String(hermano.Motivo_Clases || "").trim().toUpperCase();
-  if (motivo.startsWith("APTO")) return false;
   const inj = Number(hermano.Injustificadas_Mes_Actual) || 0;
   const just = Number(hermano.Justificadas_Mes_Actual) || 0;
   if (est === "Activo") {
@@ -680,11 +721,6 @@ function renderDashboard() {
   const fecha = document.getElementById("filtro-fecha").value;
   const obra = document.getElementById("filtro-obra").value;
 
-  const estadosPorId = {};
-  DB.matriculados.forEach(m => {
-    estadosPorId[String(m.ID).trim()] = normalizarEstado(m.Estado);
-  });
-
   const asisFiltrada = DB.asistencia.filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
     const f = claveFecha(r.Fecha);
@@ -703,7 +739,7 @@ function renderDashboard() {
     return true;
   });
 
-  const asisActivos = asisFiltrada.filter(r => estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo");
+  const asisActivos = asisFiltrada.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
   const pres = asisActivos.filter(r => Number(r.Codigo) === 1).length;
   const just = asisActivos.filter(r => Number(r.Codigo) === 2).length;
@@ -750,21 +786,21 @@ function renderDashboard() {
   const seriePres = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo" &&
+    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     Number(r.Codigo) === 1
   ).length);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo" &&
+    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     Number(r.Codigo) === 2
   ).length);
 
   const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
-    estadosPorId[String(r.ID_Hermano || "").trim()] !== "Inactivo" &&
+    !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
     Number(r.Codigo) === 0
   ).length);
 
@@ -899,29 +935,19 @@ function renderResumenSemanal(fechaElegida) {
     return;
   }
 
-  const infoPorId = {};
-  DB.matriculados.forEach(m => {
-    infoPorId[String(m.ID).trim()] = {
-      estado: normalizarEstado(m.Estado),
-      obra: normalizarObraTexto(m.Obra)
-    };
-  });
-
   const asisSem = DB.asistencia.filter(r => claveFecha(r.Fecha) === fechaTarget);
   const evangSem = DB.evangelismo.filter(r => claveFecha(r.Fecha) === fechaTarget);
 
-const tieneRegistrosEnFecha = asisSem.length > 0;
-  const presentes = tieneRegistrosEnFecha ? asisSem.filter(r => Number(r.Codigo) === 1) : [];
-  const just = tieneRegistrosEnFecha ? asisSem.filter(r => Number(r.Codigo) === 2).length : 0;
-  const injMarcadas = tieneRegistrosEnFecha ? asisSem.filter(r => Number(r.Codigo) === 0).length : 0;
+  const asisSemActivos = asisSem.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), fechaTarget));
 
-  const registradosUnicos = tieneRegistrosEnFecha
-    ? new Set(asisSem.map(r => String(r.ID_Hermano || "").trim())).size
-    : 0;
+  const matriculadosTotal = DB.matriculados.filter(m => !estaInactivoEnFecha(m, fechaTarget) && !estaBloqueadoEnFecha(m, fechaTarget)).length;
+  const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
+  const just = asisSemActivos.filter(r => Number(r.Codigo) === 2).length;
+  const injMarcadas = asisSemActivos.filter(r => Number(r.Codigo) === 0).length;
 
-  const matriculadosTotal = registradosUnicos;
-  const sinRegistrar = 0;
-  const faltasTotal = just + injMarcadas;
+  const registradosUnicos = new Set(asisSemActivos.map(r => String(r.ID_Hermano || "").trim())).size;
+  const sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
+  const faltasTotal = just + injMarcadas + sinRegistrar;
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
 
@@ -1103,7 +1129,7 @@ function cargarFormularioFecha() {
     badge.className = "text-xs font-bold text-emerald-900";
   }
 
-  DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && normalizarEstado(m.Estado) !== "Inactivo").forEach(m => {
+  DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha)).forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
     const codGuardado = (found !== undefined && found.Codigo !== "" && found.Codigo !== null) ? Number(found.Codigo) : null;
     formState[m.ID] = {
@@ -1209,7 +1235,7 @@ async function guardarSoloAsistencia() {
   const obraFiltro = document.getElementById("reg-obra").value;
 
   const activosFiltrados = DB.matriculados
-    .filter(m => !estaBloqueadoEnFecha(m, fecha) && normalizarEstado(m.Estado) !== "Inactivo" && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
+    .filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha) && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
 
   const sinMarcar = activosFiltrados.filter(m => !formState[m.ID] || formState[m.ID].codigo === null || formState[m.ID].codigo === undefined);
   if (sinMarcar.length > 0) {
@@ -1319,9 +1345,9 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   let nuevoEstado = "Activo";
   let motivo = "";
   let fechaCurso = "";
+  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
 
   if (opcion === "SI") {
-    const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
     fechaCurso = obtenerSiguienteViernesIso(fechaRef);
     nuevoEstado = "En Clases";
     motivo = "Marcado en curso de evangelismo";
@@ -1348,7 +1374,8 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
     id_hermano: idHermano,
     estado: nuevoEstado,
     motivo: motivo,
-    fecha_curso: fechaCurso
+    fecha_curso: fechaCurso,
+    fecha_cambio: fechaRef
   });
 }
 
@@ -1374,7 +1401,6 @@ function obtenerMotivoHermano(m, inj, just) {
   const motivoSheet = String(m.Motivo_Clases || "").trim();
   if (est === "Inactivo") return "Inactivo (retirado por inasistencia a cursos/evangelismo)";
   if (est === "En Clases") return motivoSheet || "En curso de evangelismo";
-  if (motivoSheet.toUpperCase().startsWith("APTO")) return motivoSheet;
   if (inj >= 3) return "Alcanzó 3 faltas injust. en el mes (Candidato)";
   if (just >= 4) return "Alcanzó 4 faltas just. en el mes (Candidato)";
   if (inj === 2) return "2 faltas injust. en el mes";
@@ -1573,27 +1599,22 @@ async function decidirCandidatoNoCurso(idHermano) {
   if (!hermano) return;
 
   const ok = confirm(
-    `¿Confirmas que ${hermano.Nombres_Apellidos} (${hermano.Obra}) NO entra a curso?\n\nQuedará marcado como APTO y seguirá activo.`
+    `¿Confirmas que ${hermano.Nombres_Apellidos} (${hermano.Obra}) NO entra a curso?\n\nSeguirá activo y apto para el siguiente viernes.`
   );
   if (!ok) return;
 
-  const motivoApto = "APTO - No pasa a curso";
   hermano.Estado = "Activo";
-  hermano.Motivo_Clases = motivoApto;
+  hermano.Motivo_Clases = "";
   hermano.Fecha_Curso = "";
+  hermano.Injustificadas_Mes_Actual = 0;
+  hermano.Justificadas_Mes_Actual = 0;
 
   renderWidgetClases();
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
 
-  await enviarAccion({
-    action: "setEstadoHermano",
-    id_hermano: idHermano,
-    estado: "Activo",
-    motivo: motivoApto,
-    fecha_curso: ""
-  });
+  await enviarAccion({ action: "aprobarHermano", id_hermano: idHermano });
 }
 
 async function decidirCandidatoSiCurso(idHermano) {
