@@ -9,7 +9,7 @@ const PERIODOS_CUOTAS = [
   "2027-01", "2027-02"
 ];
 
-let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [], multasPolo: [] };;
+let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [], multasPolo: [] };
 let formState = {};
 let visitasCache = {};
 let chartAsis = null, chartDona = null, chartEvang = null;
@@ -61,9 +61,9 @@ function normalizarDB(data) {
       Obra: String(h.Obra || h.obra || "").trim(),
       Fecha_Inicio: claveFecha(h.Fecha_Inicio || h.fecha_inicio),
       Fecha_Fin: claveFecha(h.Fecha_Fin || h.fecha_fin),
-      Motivo: String(h.Motivo || h.motivo || "").trim(),
-       multasPolo: Array.isArray(data?.multas_polo) ? data.multas_polo : []
-    }))
+      Motivo: String(h.Motivo || h.motivo || "").trim()
+    })),
+    multasPolo: Array.isArray(data?.multas_polo) ? data.multas_polo : []
   };
 }
 
@@ -338,6 +338,7 @@ function procesarDatosRecibidos(data, errEl) {
     poblarSelectorResumenSemanal();
     renderResumenSemanal();
     renderWidgetClases();
+    renderWidgetMultas();
     cargarFormularioFecha();
     renderCuotas();
     renderMatriculados();
@@ -554,6 +555,7 @@ function togglePresentacion() {
   if (activar) {
     cerrarPanelFlotante("resumen");
     cerrarPanelFlotante("curso");
+    cerrarPanelFlotante("multas");
     if (headerEl) headerEl.style.display = "none";
     if (navEl) navEl.style.display = "none";
     if (dockEl) dockEl.style.display = "none";
@@ -1146,9 +1148,15 @@ function cargarFormularioFecha() {
   DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha)).forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
     const codGuardado = (found !== undefined && found.Codigo !== "" && found.Codigo !== null) ? Number(found.Codigo) : null;
+    const multaGuardada = (DB.multasPolo || []).some(mp =>
+      String(mp.ID_Hermano || "").trim() === String(m.ID).trim() &&
+      claveFecha(mp.Fecha_Multa) === fecha &&
+      String(mp.Estado_Pago || "Pendiente").trim() === "Pendiente"
+    );
     formState[m.ID] = {
       codigo: codGuardado === 3 ? 1 : codGuardado,
-      observacion: found ? (found.Observacion || "") : ""
+      observacion: found ? (found.Observacion || "") : "",
+      sinPolo: multaGuardada
     };
   });
 
@@ -1238,20 +1246,20 @@ function renderListaAsistencia() {
 }
 
 function setCodigo(id, cod) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "" };
+  if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
   formState[id].codigo = (formState[id].codigo === cod) ? null : cod;
   renderListaAsistencia();
-}
-
-function setObs(id, txt) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "" };
-  formState[id].observacion = txt;
 }
 
 function setSinPolo(id, checked) {
   if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
   formState[id].sinPolo = Boolean(checked);
   renderListaAsistencia();
+}
+
+function setObs(id, txt) {
+  if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
+  formState[id].observacion = txt;
 }
 
 async function guardarSoloAsistencia() {
@@ -1380,99 +1388,27 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
   if (!hermano) return;
 
-  const estadoAnterior = normalizarEstado(hermano.Estado);
-  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
-
   let nuevoEstado = "Activo";
   let motivo = "";
   let fechaCurso = "";
-  let fechaCambio = fechaRef;
+  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
 
   if (opcion === "SI") {
     fechaCurso = obtenerSiguienteViernesIso(fechaRef);
     nuevoEstado = "En Clases";
     motivo = "Marcado en curso de evangelismo";
   } else if (opcion === "INACTIVO") {
-    const inpFecha = prompt(
-      `Fecha de inicio de inactividad para ${hermano.Nombres_Apellidos} (AAAA-MM-DD):`,
-      fechaRef
-    );
-    if (inpFecha === null) {
-      renderMatriculados();
-      return;
-    }
-    const fInicio = claveFecha(inpFecha);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fInicio)) {
-      alert("Fecha inválida. Usa el formato AAAA-MM-DD (por ejemplo: 2026-09-25).");
-      renderMatriculados();
-      return;
-    }
-
-    const inpMotivo = prompt(
-      `Motivo de inactividad para ${hermano.Nombres_Apellidos} (ej. Inasistencia, Salud, Retiro temporal):`,
-      "Inasistencia"
-    );
-    if (inpMotivo === null) {
-      renderMatriculados();
-      return;
-    }
-
     nuevoEstado = "Inactivo";
-    fechaCambio = fInicio;
-    motivo = String(inpMotivo || "").trim() || "Inactivo";
-
-    const tramoAbierto = (DB.historialInactividad || []).find(
-      h => String(h.ID_Hermano).trim() === String(idHermano).trim() && !claveFecha(h.Fecha_Fin)
-    );
-    if (tramoAbierto) {
-      tramoAbierto.Fecha_Inicio = fInicio;
-      tramoAbierto.Motivo = motivo;
-    } else {
-      DB.historialInactividad.push({
-        ID_Hermano: String(idHermano).trim(),
-        Nombres_Apellidos: hermano.Nombres_Apellidos || "",
-        Obra: hermano.Obra || "",
-        Fecha_Inicio: fInicio,
-        Fecha_Fin: "",
-        Motivo: motivo
-      });
-    }
+    motivo = "Inactivo (retirado por inasistencia a cursos/evangelismo)";
   } else {
     nuevoEstado = "Activo";
     motivo = "";
     fechaCurso = "";
-
-    if (estadoAnterior === "Inactivo") {
-      const inpRegreso = prompt(
-        `Fecha de regreso (Fecha_Fin) a Activo para ${hermano.Nombres_Apellidos} (AAAA-MM-DD):`,
-        fechaRef
-      );
-      if (inpRegreso === null) {
-        renderMatriculados();
-        return;
-      }
-      const fFin = claveFecha(inpRegreso);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(fFin)) {
-        alert("Fecha inválida. Usa el formato AAAA-MM-DD (por ejemplo: 2026-12-05).");
-        renderMatriculados();
-        return;
-      }
-      fechaCambio = fFin;
-
-      const tramosAbiertos = (DB.historialInactividad || []).filter(
-        h => String(h.ID_Hermano).trim() === String(idHermano).trim() && !claveFecha(h.Fecha_Fin)
-      );
-      const ultimoTramo = tramosAbiertos[tramosAbiertos.length - 1];
-      if (ultimoTramo) {
-        ultimoTramo.Fecha_Fin = fFin;
-      }
-    }
   }
 
   hermano.Estado = nuevoEstado;
   hermano.Motivo_Clases = motivo;
   hermano.Fecha_Curso = fechaCurso;
-  hermano.Fecha_Cambio_Estado = fechaCambio;
 
   renderWidgetClases();
   renderMatriculados();
@@ -1485,7 +1421,7 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
     estado: nuevoEstado,
     motivo: motivo,
     fecha_curso: fechaCurso,
-    fecha_cambio: fechaCambio
+    fecha_cambio: fechaRef
   });
 }
 
@@ -1777,4 +1713,133 @@ async function agregarHermano() {
   if (!nombre) return;
   document.getElementById("nuevo-nombre").value = "";
   await enviarAccion({ action: "addHermano", nombre, obra });
+}
+
+/* =========================================================
+   10. MULTAS POR POLO (S/ 1.00)
+   ========================================================= */
+function renderWidgetMultas() {
+  const badge = document.getElementById("badge-count-multas");
+  const body = document.getElementById("widget-multas-body");
+  if (!body) return;
+
+  const multas = Array.isArray(DB.multasPolo) ? DB.multasPolo : [];
+  const pendientes = multas.filter(m => String(m.Estado_Pago || "Pendiente").trim() === "Pendiente");
+  const pagadas = multas.filter(m => String(m.Estado_Pago || "").trim() === "Pagado");
+
+  const totalPendiente = pendientes.reduce((acc, m) => acc + (Number(m.Monto) || 1), 0);
+  if (badge) badge.textContent = pendientes.length;
+
+  const porHermano = {};
+  pendientes.forEach(m => {
+    const idH = String(m.ID_Hermano || "").trim();
+    if (!idH) return;
+    if (!porHermano[idH]) {
+      porHermano[idH] = {
+        id_hermano: idH,
+        nombre: m.Nombres_Apellidos || idH,
+        obra: m.Obra || "",
+        items: [],
+        total: 0
+      };
+    }
+    porHermano[idH].items.push(m);
+    porHermano[idH].total += (Number(m.Monto) || 1);
+  });
+
+  const grupos = Object.values(porHermano);
+
+  let html = `
+    <div class="bg-amber-100/80 border border-amber-300 rounded-lg p-2 flex items-center justify-between">
+      <span class="font-bold text-amber-950">Pendiente total:</span>
+      <span class="font-extrabold text-amber-900">S/ ${totalPendiente.toFixed(2)}</span>
+    </div>
+  `;
+
+  if (grupos.length === 0) {
+    html += `<p class="text-slate-500 text-center py-2">No hay multas pendientes.</p>`;
+  } else {
+    html += grupos.map(g => `
+      <div class="bg-white p-2.5 rounded-lg border border-amber-200 space-y-1.5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="font-bold text-slate-900">${g.nombre}</p>
+            <p class="text-[10px] text-slate-500">${g.id_hermano} • ${g.obra} • Debe: <b class="text-amber-800">S/ ${g.total.toFixed(2)}</b></p>
+          </div>
+          ${g.items.length > 1 ? `
+            <button type="button" onclick="pagarTodasMultasHermano('${g.id_hermano}')"
+              class="bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold px-2 py-1 rounded transition">
+              Pagar todo
+            </button>
+          ` : ""}
+        </div>
+        <div class="space-y-1 pt-1 border-t border-slate-100">
+          ${g.items.map(item => `
+            <div class="flex items-center justify-between gap-1 text-[11px] bg-slate-50 px-2 py-1 rounded">
+              <span>${fechaDMA(item.Fecha_Multa)} • S/ ${(Number(item.Monto) || 1).toFixed(2)}</span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="pagarMultaPolo('${item.ID_Multa}')"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+                  Pagar
+                </button>
+                <button type="button" onclick="anularMultaPolo('${item.ID_Multa}')"
+                  class="bg-red-100 hover:bg-red-200 text-red-800 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                  Anular
+                </button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
+  }
+
+  if (pagadas.length > 0) {
+    html += `
+      <div class="pt-2 border-t border-amber-200 space-y-1">
+        <p class="text-[10px] font-bold text-slate-500 uppercase">Pagadas (${pagadas.length})</p>
+        ${pagadas.slice(-5).reverse().map(p => `
+          <div class="flex items-center justify-between text-[11px] text-slate-600 bg-white/70 px-2 py-1 rounded border border-slate-100">
+            <span>${p.Nombres_Apellidos} (${fechaDMA(p.Fecha_Multa)})</span>
+            <span class="font-bold text-emerald-700">S/ ${(Number(p.Monto) || 1).toFixed(2)}</span>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  body.innerHTML = html;
+}
+
+async function pagarMultaPolo(idMulta) {
+  if (!idMulta) return;
+  const hoy = fechaLocalIso(new Date());
+  const item = (DB.multasPolo || []).find(m => String(m.ID_Multa) === String(idMulta));
+  if (item) {
+    item.Estado_Pago = "Pagado";
+    item.Fecha_Pago = hoy;
+  }
+  renderWidgetMultas();
+  await enviarAccion({ action: "pagarMultaPolo", id_multa: idMulta, fecha_pago: hoy });
+}
+
+async function pagarTodasMultasHermano(idHermano) {
+  if (!idHermano) return;
+  const hoy = fechaLocalIso(new Date());
+  (DB.multasPolo || []).forEach(m => {
+    if (String(m.ID_Hermano).trim() === String(idHermano).trim() && String(m.Estado_Pago || "Pendiente").trim() === "Pendiente") {
+      m.Estado_Pago = "Pagado";
+      m.Fecha_Pago = hoy;
+    }
+  });
+  renderWidgetMultas();
+  await enviarAccion({ action: "pagarTodasMultasHermano", id_hermano: idHermano, fecha_pago: hoy });
+}
+
+async function anularMultaPolo(idMulta) {
+  if (!idMulta) return;
+  if (!confirm("¿Seguro que deseas anular esta multa por polo?")) return;
+  DB.multasPolo = (DB.multasPolo || []).filter(m => String(m.ID_Multa) !== String(idMulta));
+  renderWidgetMultas();
+  await enviarAccion({ action: "anularMultaPolo", id_multa: idMulta });
 }
