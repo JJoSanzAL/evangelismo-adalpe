@@ -913,7 +913,7 @@ function renderResumenSemanal(fechaElegida) {
     return !info || info.estado !== "Inactivo";
   });
 
-  const matriculadosTotal = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo").length;
+  const matriculadosTotal = DB.matriculados.filter(m => normalizarEstado(m.Estado) !== "Inactivo" && !estaBloqueadoEnFecha(m, fechaTarget)).length;
   const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
   const just = asisSemActivos.filter(r => Number(r.Codigo) === 2).length;
   const injMarcadas = asisSemActivos.filter(r => Number(r.Codigo) === 0).length;
