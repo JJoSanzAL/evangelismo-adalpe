@@ -9,7 +9,7 @@ const PERIODOS_CUOTAS = [
   "2027-01", "2027-02"
 ];
 
-let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [] };
+let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [], multasPolo: [] };;
 let formState = {};
 let visitasCache = {};
 let chartAsis = null, chartDona = null, chartEvang = null;
@@ -61,7 +61,8 @@ function normalizarDB(data) {
       Obra: String(h.Obra || h.obra || "").trim(),
       Fecha_Inicio: claveFecha(h.Fecha_Inicio || h.fecha_inicio),
       Fecha_Fin: claveFecha(h.Fecha_Fin || h.fecha_fin),
-      Motivo: String(h.Motivo || h.motivo || "").trim()
+      Motivo: String(h.Motivo || h.motivo || "").trim(),
+       multasPolo: Array.isArray(data?.multas_polo) ? data.multas_polo : []
     }))
   };
 }
