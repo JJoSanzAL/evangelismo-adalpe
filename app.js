@@ -1607,18 +1607,23 @@ async function decidirCandidatoNoCurso(idHermano) {
   );
   if (!ok) return;
 
+  const motivoApto = "APTO - No pasa a curso";
   hermano.Estado = "Activo";
-  hermano.Motivo_Clases = "";
+  hermano.Motivo_Clases = motivoApto;
   hermano.Fecha_Curso = "";
-  hermano.Injustificadas_Mes_Actual = 0;
-  hermano.Justificadas_Mes_Actual = 0;
 
   renderWidgetClases();
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
 
-  await enviarAccion({ action: "aprobarHermano", id_hermano: idHermano });
+  await enviarAccion({
+    action: "setEstadoHermano",
+    id_hermano: idHermano,
+    estado: "Activo",
+    motivo: motivoApto,
+    fecha_curso: ""
+  });
 }
 
 async function decidirCandidatoSiCurso(idHermano) {
