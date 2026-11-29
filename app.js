@@ -17,6 +17,7 @@ let chartVarTratados = null, chartVarEvang = null, chartVarHermanos = null;
 let activeLoginTimeout = null;
 let memoriaPin = "";
 let pickerViernes = null;
+let pickersCandidatos = {};
 let panelAbiertoActual = null;
 window.resumenCopiar = "";
 
@@ -144,6 +145,34 @@ function obtenerViernesMasReciente(fechaBase) {
   return d;
 }
 
+function obtenerSiguienteViernesIso(fechaBaseIso) {
+  const iso = claveFecha(fechaBaseIso);
+  const baseDate = /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
+    : obtenerViernesMasReciente(new Date());
+
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  let diasHastaViernes = (5 - d.getDay() + 7) % 7;
+  if (diasHastaViernes === 0) diasHastaViernes = 7;
+  d.setDate(d.getDate() + diasHastaViernes);
+  return fechaLocalIso(d);
+}
+
+function estaBloqueadoEnFecha(hermano, fechaConsultaIso) {
+  if (normalizarEstado(hermano.Estado) !== "En Clases") return false;
+  const fCurso = claveFecha(hermano.Fecha_Curso);
+  if (!fCurso) return true;
+  if (!fechaConsultaIso) return true;
+  return fechaConsultaIso >= fCurso;
+}
+
+function esCandidatoCurso(hermano) {
+  if (normalizarEstado(hermano.Estado) !== "Activo") return false;
+  const inj = Number(hermano.Injustificadas_Mes_Actual) || 0;
+  const just = Number(hermano.Justificadas_Mes_Actual) || 0;
+  return inj >= 3 || just >= 4;
+}
+
 function inicializarSelectorSoloViernes() {
   const ahora = new Date();
   const viernesInicial = obtenerViernesMasReciente(ahora);
@@ -166,6 +195,7 @@ function inicializarSelectorSoloViernes() {
       ],
       onChange: function() {
         cargarFormularioFecha();
+        renderCandidatos();
       }
     });
   } else {
@@ -247,7 +277,7 @@ function procesarDatosRecibidos(data, errEl) {
   if (dockEl && !document.body.classList.contains("presentation-mode")) {
     dockEl.style.display = "flex";
   }
-   try {
+  try {
     inicializarFiltros();
     renderDashboard();
     poblarSelectorResumenSemanal();
@@ -256,6 +286,7 @@ function procesarDatosRecibidos(data, errEl) {
     cargarFormularioFecha();
     renderCuotas();
     renderMatriculados();
+    renderCandidatos();
   } catch (err) {
     console.error("Error al renderizar:", err);
   }
@@ -442,12 +473,17 @@ function enviarAccion(payload) {
    4. NAVEGACIÓN, PRESENTACIÓN Y VENTANAS FLOTANTES
    ========================================================= */
 function cambiarTab(tab) {
-  ["dashboard", "asistencia", "cuotas", "matriculados"].forEach(t => {
-    document.getElementById(`view-${t}`).classList.add("hidden");
-    document.getElementById(`tab-${t}`).classList.remove("tab-active");
+  ["dashboard", "asistencia", "cuotas", "matriculados", "candidatos"].forEach(t => {
+    const viewEl = document.getElementById(`view-${t}`);
+    const tabEl = document.getElementById(`tab-${t}`);
+    if (viewEl) viewEl.classList.add("hidden");
+    if (tabEl) tabEl.classList.remove("tab-active");
   });
-  document.getElementById(`view-${tab}`).classList.remove("hidden");
-  document.getElementById(`tab-${tab}`).classList.add("tab-active");
+  const targetView = document.getElementById(`view-${tab}`);
+  const targetTab = document.getElementById(`tab-${tab}`);
+  if (targetView) targetView.classList.remove("hidden");
+  if (targetTab) targetTab.classList.add("tab-active");
+  if (tab === "candidatos") renderCandidatos();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1024,7 +1060,10 @@ function renderWidgetClases() {
     return;
   }
   body.innerHTML = listaCurso.map(m => {
-    const detalle = m.Motivo_Clases || "En curso de evangelismo";
+    const fCurso = claveFecha(m.Fecha_Curso);
+    const detalle = [m.Motivo_Clases || "En curso de evangelismo", fCurso ? `Desde: ${fechaDMA(fCurso)}` : ""]
+      .filter(Boolean)
+      .join(" • ");
     return `
       <div class="bg-white p-2.5 rounded-lg border border-red-200 flex items-center justify-between gap-2 shadow-sm">
         <div>
@@ -1056,7 +1095,7 @@ function cargarFormularioFecha() {
     badge.className = "text-xs font-bold text-emerald-900";
   }
 
-  DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo").forEach(m => {
+  DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && normalizarEstado(m.Estado) !== "Inactivo").forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
     const codGuardado = (found !== undefined && found.Codigo !== "" && found.Codigo !== null) ? Number(found.Codigo) : null;
     formState[m.ID] = {
@@ -1101,6 +1140,7 @@ function cargarFormularioFecha() {
 }
 
 function renderListaAsistencia() {
+  const fecha = claveFecha(document.getElementById("reg-fecha").value);
   const obraFiltro = document.getElementById("reg-obra").value;
   const lista = DB.matriculados.filter(m => {
     const est = normalizarEstado(m.Estado);
@@ -1109,7 +1149,8 @@ function renderListaAsistencia() {
   const container = document.getElementById("lista-asistencia-body");
 
   container.innerHTML = lista.map(m => {
-    if (normalizarEstado(m.Estado) === "En Clases") {
+    if (estaBloqueadoEnFecha(m, fecha)) {
+      const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
       return `
         <div class="px-4 sm:px-5 py-3 bg-red-50/60 flex flex-wrap items-center justify-between gap-2 opacity-80">
           <div>
@@ -1118,18 +1159,23 @@ function renderListaAsistencia() {
             <span class="ml-2 text-[11px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${m.Obra}</span>
           </div>
           <span class="text-xs font-bold text-red-700 bg-red-100 px-3 py-1 rounded-full">
-            Bloqueado • En Curso de Evangelismo
+            Bloqueado • En Curso de Evangelismo${fCursoTxt}
           </span>
         </div>
       `;
     }
     const st = formState[m.ID] || { codigo: null, observacion: "" };
+    const candidatoBadge = esCandidatoCurso(m)
+      ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
+      : "";
+
     return `
       <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">
         <div class="min-w-[200px]">
           <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
           <span class="text-sm font-semibold text-slate-800">${m.Nombres_Apellidos}</span>
           <span class="ml-2 text-[11px] text-slate-500">(${m.Obra})</span>
+          ${candidatoBadge}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${[
@@ -1165,7 +1211,7 @@ async function guardarSoloAsistencia() {
   const obraFiltro = document.getElementById("reg-obra").value;
 
   const activosFiltrados = DB.matriculados
-    .filter(m => normalizarEstado(m.Estado) === "Activo" && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
+    .filter(m => !estaBloqueadoEnFecha(m, fecha) && normalizarEstado(m.Estado) !== "Inactivo" && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
 
   const sinMarcar = activosFiltrados.filter(m => !formState[m.ID] || formState[m.ID].codigo === null || formState[m.ID].codigo === undefined);
   if (sinMarcar.length > 0) {
@@ -1266,7 +1312,7 @@ async function toggleCuota(idHermano, periodo, pagado) {
 }
 
 /* =========================================================
-   9. MATRICULADOS Y ESTADOS
+   9. MATRICULADOS, CANDIDATOS Y ESTADOS
    ========================================================= */
 async function cambiarEstadoCursoHermano(idHermano, opcion) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
@@ -1274,8 +1320,11 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
 
   let nuevoEstado = "Activo";
   let motivo = "";
+  let fechaCurso = "";
 
   if (opcion === "SI") {
+    const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
+    fechaCurso = obtenerSiguienteViernesIso(fechaRef);
     nuevoEstado = "En Clases";
     motivo = "Marcado en curso de evangelismo";
   } else if (opcion === "INACTIVO") {
@@ -1284,25 +1333,41 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   } else {
     nuevoEstado = "Activo";
     motivo = "";
+    fechaCurso = "";
   }
 
   hermano.Estado = nuevoEstado;
   hermano.Motivo_Clases = motivo;
+  hermano.Fecha_Curso = fechaCurso;
 
   renderWidgetClases();
   renderMatriculados();
+  renderCandidatos();
   renderListaAsistencia();
 
   await enviarAccion({
     action: "setEstadoHermano",
     id_hermano: idHermano,
     estado: nuevoEstado,
-    motivo: motivo
+    motivo: motivo,
+    fecha_curso: fechaCurso
   });
 }
 
 async function aprobarHermano(id) {
   if (!confirm("¿Confirmas que este hermano aprobó las clases de evangelismo y vuelve a la campaña?")) return;
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  if (hermano) {
+    hermano.Estado = "Activo";
+    hermano.Motivo_Clases = "";
+    hermano.Fecha_Curso = "";
+    hermano.Injustificadas_Mes_Actual = 0;
+    hermano.Justificadas_Mes_Actual = 0;
+  }
+  renderWidgetClases();
+  renderMatriculados();
+  renderCandidatos();
+  renderListaAsistencia();
   await enviarAccion({ action: "aprobarHermano", id_hermano: id });
 }
 
@@ -1311,8 +1376,8 @@ function obtenerMotivoHermano(m, inj, just) {
   const motivoSheet = String(m.Motivo_Clases || "").trim();
   if (est === "Inactivo") return "Inactivo (retirado por inasistencia a cursos/evangelismo)";
   if (est === "En Clases") return motivoSheet || "En curso de evangelismo";
-  if (inj >= 3) return "Alcanzó 3 faltas injust. en el mes";
-  if (just >= 4) return "Alcanzó 4 faltas just. en el mes";
+  if (inj >= 3) return "Alcanzó 3 faltas injust. en el mes (Candidato)";
+  if (just >= 4) return "Alcanzó 4 faltas just. en el mes (Candidato)";
   if (inj === 2) return "2 faltas injust. en el mes";
   if (just >= 3) return `${just} faltas just. en el mes`;
   if (inj === 1) return "1 falta injust. en el mes";
@@ -1321,6 +1386,7 @@ function obtenerMotivoHermano(m, inj, just) {
 }
 
 function renderMatriculados() {
+  const fechaConsulta = claveFecha(document.getElementById("reg-fecha")?.value);
   const tbody = document.getElementById("matriculados-tbody");
   tbody.innerHTML = DB.matriculados.map(m => {
     const est = normalizarEstado(m.Estado);
@@ -1330,10 +1396,12 @@ function renderMatriculados() {
     const opcionActual = est === "En Clases" ? "SI" : (est === "Inactivo" ? "INACTIVO" : "ACTIVO");
 
     const badgeEst = est === "Activo"
-      ? "bg-emerald-100 text-emerald-800"
+      ? (esCandidatoCurso(m) ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800")
       : est === "En Clases"
         ? "bg-red-100 text-red-800"
         : "bg-slate-200 text-slate-600";
+
+    const etiquetaEst = (est === "Activo" && esCandidatoCurso(m)) ? "Candidato" : est;
 
     let faltasHtml;
     if (est === "Inactivo") {
@@ -1358,7 +1426,11 @@ function renderMatriculados() {
       `;
     }
 
-    const motivoTexto = obtenerMotivoHermano(m, inj, just);
+    const fCurso = claveFecha(m.Fecha_Curso);
+    const extraCurso = (est === "En Clases" && fCurso)
+      ? ` • Bloqueo desde ${fechaDMA(fCurso)}${fechaConsulta && !estaBloqueadoEnFecha(m, fechaConsulta) ? " (apto en fecha actual)" : ""}`
+      : "";
+    const motivoTexto = obtenerMotivoHermano(m, inj, just) + extraCurso;
 
     return `
       <tr class="hover:bg-slate-50">
@@ -1368,7 +1440,7 @@ function renderMatriculados() {
         <td class="px-4 py-2.5">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeEst}">
-              ${est}
+              ${etiquetaEst}
             </span>
             <select onchange="cambiarEstadoCursoHermano('${m.ID}', this.value)"
               class="border border-slate-300 rounded px-2 py-1 text-[11px] font-semibold bg-white text-slate-800">
@@ -1383,6 +1455,177 @@ function renderMatriculados() {
       </tr>
     `;
   }).join("");
+}
+
+function renderCandidatos() {
+  const todosCandidatos = DB.matriculados.filter(esCandidatoCurso);
+  const badge = document.getElementById("badge-count-candidatos");
+  if (badge) badge.textContent = todosCandidatos.length;
+
+  const container = document.getElementById("lista-candidatos-body");
+  if (!container) return;
+
+  const filtroObra = document.getElementById("filtro-obra-candidatos")?.value || "TODAS";
+  const lista = todosCandidatos.filter(m => filtroObra === "TODAS" || normalizarObraTexto(m.Obra) === filtroObra);
+
+  Object.values(pickersCandidatos).forEach(pk => {
+    try { pk.destroy(); } catch (e) {}
+  });
+  pickersCandidatos = {};
+
+  if (lista.length === 0) {
+    container.innerHTML = `
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 col-span-full text-center text-slate-500 text-sm">
+        No hay hermanos candidatos pendientes de decisión con el pastor en este filtro.
+      </div>
+    `;
+    return;
+  }
+
+  const fechaBase = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
+  const siguienteViernesDefault = obtenerSiguienteViernesIso(fechaBase);
+
+  container.innerHTML = lista.map(m => {
+    const inj = Number(m.Injustificadas_Mes_Actual) || 0;
+    const just = Number(m.Justificadas_Mes_Actual) || 0;
+    const razon = inj >= 3 && just >= 4
+      ? `${inj} faltas injust. y ${just} just. en el mes`
+      : inj >= 3
+        ? `${inj} faltas injustificadas en el mes`
+        : `${just} faltas justificadas en el mes`;
+
+    return `
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-amber-200 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-mono text-slate-400">${m.ID}</span>
+              <h3 class="text-sm font-extrabold text-slate-900">${m.Nombres_Apellidos}</h3>
+              <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${m.Obra}</span>
+            </div>
+            <p class="text-xs font-semibold text-amber-800 mt-1">${razon}</p>
+          </div>
+          <span class="text-[10px] font-extrabold uppercase bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full shrink-0">
+            Candidato
+          </span>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1.5">
+          <label for="cand-fecha-${m.ID}" class="block text-[11px] font-bold text-slate-600 uppercase">
+            Fecha de inicio de bloqueo (viernes sugerido)
+          </label>
+          <input
+            type="text"
+            id="cand-fecha-${m.ID}"
+            readonly
+            value="${siguienteViernesDefault}"
+            class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold bg-white cursor-pointer"
+          />
+          <p class="text-[11px] text-slate-500">
+            Sugerido: siguiente viernes (${fechaDMA(siguienteViernesDefault)}). Puedes cambiarlo antes de confirmar.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onclick="decidirCandidatoNoCurso('${m.ID}')"
+            class="w-full bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white text-xs font-bold py-2.5 px-3 rounded-lg transition shadow-sm">
+            No curso (Queda apto)
+          </button>
+          <button
+            type="button"
+            onclick="decidirCandidatoSiCurso('${m.ID}')"
+            class="w-full bg-red-700 hover:bg-red-800 active:bg-red-900 text-white text-xs font-bold py-2.5 px-3 rounded-lg transition shadow-sm">
+            Sí entra a curso
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  lista.forEach(m => {
+    const inp = document.getElementById(`cand-fecha-${m.ID}`);
+    if (!inp) return;
+    if (typeof flatpickr === "function") {
+      pickersCandidatos[m.ID] = flatpickr(inp, {
+        locale: (window.flatpickr && flatpickr.l10ns && flatpickr.l10ns.es) ? flatpickr.l10ns.es : "default",
+        dateFormat: "Y-m-d",
+        altInput: true,
+        altFormat: "d/m/Y",
+        altInputClass: "w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold bg-white cursor-pointer",
+        defaultDate: siguienteViernesDefault,
+        disableMobile: true,
+        enable: [
+          function(date) {
+            return date.getDay() === 5;
+          }
+        ]
+      });
+    }
+  });
+}
+
+async function decidirCandidatoNoCurso(idHermano) {
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
+  if (!hermano) return;
+
+  const ok = confirm(
+    `¿Confirmas que ${hermano.Nombres_Apellidos} (${hermano.Obra}) NO entra a curso?\n\nSeguirá activo y apto para el siguiente viernes.`
+  );
+  if (!ok) return;
+
+  hermano.Estado = "Activo";
+  hermano.Motivo_Clases = "";
+  hermano.Fecha_Curso = "";
+  hermano.Injustificadas_Mes_Actual = 0;
+  hermano.Justificadas_Mes_Actual = 0;
+
+  renderWidgetClases();
+  renderMatriculados();
+  renderCandidatos();
+  renderListaAsistencia();
+
+  await enviarAccion({ action: "aprobarHermano", id_hermano: idHermano });
+}
+
+async function decidirCandidatoSiCurso(idHermano) {
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
+  if (!hermano) return;
+
+  const picker = pickersCandidatos[idHermano];
+  const rawVal = picker && picker.selectedDates && picker.selectedDates[0]
+    ? fechaLocalIso(picker.selectedDates[0])
+    : document.getElementById(`cand-fecha-${idHermano}`)?.value;
+
+  const fechaCurso = claveFecha(rawVal);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaCurso)) {
+    alert("Selecciona una fecha válida de viernes antes de confirmar.");
+    return;
+  }
+
+  const ok = confirm(
+    `¿Confirmas que ${hermano.Nombres_Apellidos} (${hermano.Obra}) SÍ entra a curso?\n\nBloqueará su asistencia a partir del viernes ${fechaDMA(fechaCurso)} (${fechaCurso}) y pasará a la ventana de Curso.`
+  );
+  if (!ok) return;
+
+  const motivo = "Marcado en curso de evangelismo";
+  hermano.Estado = "En Clases";
+  hermano.Motivo_Clases = motivo;
+  hermano.Fecha_Curso = fechaCurso;
+
+  renderWidgetClases();
+  renderMatriculados();
+  renderCandidatos();
+  renderListaAsistencia();
+
+  await enviarAccion({
+    action: "setEstadoHermano",
+    id_hermano: idHermano,
+    estado: "En Clases",
+    motivo,
+    fecha_curso: fechaCurso
+  });
 }
 
 async function agregarHermano() {
