@@ -212,6 +212,10 @@ function estaInactivoEnFecha(hermanoOrId, fechaConsultaIso) {
 function esCandidatoCurso(hermano) {
   const est = normalizarEstado(hermano.Estado);
   if (est === "Inactivo") return false;
+
+  const motivoTxt = String(hermano.Motivo_Clases || "").trim().toUpperCase();
+  if (est === "Activo" && motivoTxt.includes("APTO")) return false;
+
   const inj = Number(hermano.Injustificadas_Mes_Actual) || 0;
   const just = Number(hermano.Justificadas_Mes_Actual) || 0;
   if (est === "Activo") {
