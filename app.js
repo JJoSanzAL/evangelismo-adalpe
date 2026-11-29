@@ -1191,8 +1191,8 @@ function renderListaAsistencia() {
   const fecha = claveFecha(document.getElementById("reg-fecha").value);
   const obraFiltro = document.getElementById("reg-obra").value;
   const lista = DB.matriculados.filter(m => {
-   if (estaInactivoEnFecha(m, fecha)) return false;
-   return obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro;
+    if (estaInactivoEnFecha(m, fecha)) return false;
+    return obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro;
   });
   const container = document.getElementById("lista-asistencia-body");
 
@@ -1206,7 +1206,7 @@ function renderListaAsistencia() {
         ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
         : "");
 
-    const st = formState[m.ID] || { codigo: null, observacion: "" };
+    const st = formState[m.ID] || { codigo: null, observacion: "", sinPolo: false };
     return `
       <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 ${bloqueado ? "bg-red-50/40" : "hover:bg-slate-50"}">
         <div class="min-w-[200px]">
@@ -1226,6 +1226,10 @@ function renderListaAsistencia() {
               ${btn.lbl}
             </button>
           `).join("")}
+          <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
+            <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            <span>Sin polo (S/ 1)</span>
+          </label>
           <input type="text" value="${st.observacion}" onchange="setObs('${m.ID}', this.value)" placeholder="Nota..." class="border border-slate-200 rounded px-2 py-1 text-xs w-full sm:w-32 mt-1 sm:mt-0 sm:ml-2" />
         </div>
       </div>
@@ -1242,6 +1246,12 @@ function setCodigo(id, cod) {
 function setObs(id, txt) {
   if (!formState[id]) formState[id] = { codigo: null, observacion: "" };
   formState[id].observacion = txt;
+}
+
+function setSinPolo(id, checked) {
+  if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
+  formState[id].sinPolo = Boolean(checked);
+  renderListaAsistencia();
 }
 
 async function guardarSoloAsistencia() {
@@ -1269,11 +1279,25 @@ async function guardarSoloAsistencia() {
     observacion: formState[m.ID].observacion || ""
   }));
 
+  const multas = activosFiltrados
+    .filter(m => Boolean(formState[m.ID]?.sinPolo))
+    .map(m => ({
+      id_hermano: m.ID,
+      nombre: m.Nombres_Apellidos,
+      obra: m.Obra,
+      monto: 1,
+      observacion: formState[m.ID]?.observacion || "Sin polo el viernes"
+    }));
+
   const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
+  if (!resp || resp.status !== "error") {
+    await enviarAccion({ action: "guardarMultasAsistencia", fecha, obraFiltro, multas });
+  }
+
   btn.disabled = false;
   btn.textContent = "Guardar Asistencia del Viernes";
   if (!resp || resp.status !== "error") {
-    alert("¡Asistencia del viernes guardada en Google Sheets!");
+    alert("¡Asistencia y multas por polo guardadas en Google Sheets!");
   }
 }
 
