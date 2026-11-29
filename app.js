@@ -913,13 +913,30 @@ function renderResumenSemanal(fechaElegida) {
     return !info || info.estado !== "Inactivo";
   });
 
-  const matriculadosTotal = DB.matriculados.filter(m => normalizarEstado(m.Estado) !== "Inactivo" && !estaBloqueadoEnFecha(m, fechaTarget)).length;
-  const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
-  const just = asisSemActivos.filter(r => Number(r.Codigo) === 2).length;
-  const injMarcadas = asisSemActivos.filter(r => Number(r.Codigo) === 0).length;
+  const esHistoricoAntesNov = fechaTarget < "2026-11-06";
+  const tieneRegistrosEnFecha = asisSemActivos.length > 0;
 
+  const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
+  const just = tieneRegistrosEnFecha ? asisSemActivos.filter(r => Number(r.Codigo) === 2).length : 0;
+  const injMarcadas = tieneRegistrosEnFecha ? asisSemActivos.filter(r => Number(r.Codigo) === 0).length : 0;
   const registradosUnicos = new Set(asisSemActivos.map(r => String(r.ID_Hermano || "").trim())).size;
-  const sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
+
+  let matriculadosTotal = 0;
+  let sinRegistrar = 0;
+
+  if (esHistoricoAntesNov) {
+    matriculadosTotal = tieneRegistrosEnFecha ? registradosUnicos : 0;
+    sinRegistrar = 0;
+  } else if (tieneRegistrosEnFecha) {
+    matriculadosTotal = DB.matriculados.filter(m =>
+      normalizarEstado(m.Estado) !== "Inactivo" && !estaBloqueadoEnFecha(m, fechaTarget)
+    ).length;
+    sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
+  } else {
+    matriculadosTotal = 0;
+    sinRegistrar = 0;
+  }
+
   const faltasTotal = just + injMarcadas + sinRegistrar;
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
