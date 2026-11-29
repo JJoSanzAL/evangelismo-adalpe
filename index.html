@@ -416,6 +416,15 @@
       title="Abrir Hermanos en Curso">
       Curso
     </button>
+    <button
+      type="button"
+      id="dock-tab-multas"
+      onclick="togglePanelFlotante('multas')"
+      style="background-color: #b45309; color: #ffffff; writing-mode: vertical-rl;"
+      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-amber-200/80 hover:bg-amber-800 hover:scale-105 active:scale-95 transition cursor-pointer"
+      title="Abrir Multas por Polo">
+      Multas
+    </button>
   </div>
 
   <!-- Ventana flotante: Resumen Semanal -->
@@ -457,6 +466,22 @@
     </div>
   </aside>
 
+  <!-- Ventana flotante: Multas por Polo -->
+  <aside id="panel-multas" class="floating-drawer hidden" aria-label="Multas por Polo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+    <div class="bg-amber-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-bold tracking-wide">Multas Polo (S/ 1)</span>
+        <span id="badge-count-multas" class="bg-amber-950/75 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
+      </div>
+      <button type="button" onclick="cerrarPanelFlotante('multas')" title="Ocultar ventana" class="bg-amber-950/75 hover:bg-amber-950 text-white text-xs font-bold px-2.5 py-1 rounded transition">
+        ▸ Ocultar
+      </button>
+    </div>
+    <div id="widget-multas-body" class="p-3 max-h-80 overflow-y-auto space-y-2 bg-amber-50/40 text-xs">
+      <p class="text-slate-500 text-center py-2">Sin multas pendientes.</p>
+    </div>
+  </aside>
+ 
   <script src="app.js?v=4"></script>
 </body>
 </html>
