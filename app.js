@@ -908,36 +908,18 @@ function renderResumenSemanal(fechaElegida) {
   const asisSem = DB.asistencia.filter(r => claveFecha(r.Fecha) === fechaTarget);
   const evangSem = DB.evangelismo.filter(r => claveFecha(r.Fecha) === fechaTarget);
 
-  const asisSemActivos = asisSem.filter(r => {
-    const info = infoPorId[String(r.ID_Hermano || "").trim()];
-    return !info || info.estado !== "Inactivo";
-  });
+const tieneRegistrosEnFecha = asisSem.length > 0;
+  const presentes = tieneRegistrosEnFecha ? asisSem.filter(r => Number(r.Codigo) === 1) : [];
+  const just = tieneRegistrosEnFecha ? asisSem.filter(r => Number(r.Codigo) === 2).length : 0;
+  const injMarcadas = tieneRegistrosEnFecha ? asisSem.filter(r => Number(r.Codigo) === 0).length : 0;
 
-  const esHistoricoAntesNov = fechaTarget < "2026-11-06";
-  const tieneRegistrosEnFecha = asisSemActivos.length > 0;
+  const registradosUnicos = tieneRegistrosEnFecha
+    ? new Set(asisSem.map(r => String(r.ID_Hermano || "").trim())).size
+    : 0;
 
-  const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
-  const just = tieneRegistrosEnFecha ? asisSemActivos.filter(r => Number(r.Codigo) === 2).length : 0;
-  const injMarcadas = tieneRegistrosEnFecha ? asisSemActivos.filter(r => Number(r.Codigo) === 0).length : 0;
-  const registradosUnicos = new Set(asisSemActivos.map(r => String(r.ID_Hermano || "").trim())).size;
-
-  let matriculadosTotal = 0;
-  let sinRegistrar = 0;
-
-  if (esHistoricoAntesNov) {
-    matriculadosTotal = tieneRegistrosEnFecha ? registradosUnicos : 0;
-    sinRegistrar = 0;
-  } else if (tieneRegistrosEnFecha) {
-    matriculadosTotal = DB.matriculados.filter(m =>
-      normalizarEstado(m.Estado) !== "Inactivo" && !estaBloqueadoEnFecha(m, fechaTarget)
-    ).length;
-    sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
-  } else {
-    matriculadosTotal = 0;
-    sinRegistrar = 0;
-  }
-
-  const faltasTotal = just + injMarcadas + sinRegistrar;
+  const matriculadosTotal = registradosUnicos;
+  const sinRegistrar = 0;
+  const faltasTotal = just + injMarcadas;
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
 
