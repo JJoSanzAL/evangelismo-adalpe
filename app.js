@@ -1346,27 +1346,99 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
   if (!hermano) return;
 
+  const estadoAnterior = normalizarEstado(hermano.Estado);
+  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
+
   let nuevoEstado = "Activo";
   let motivo = "";
   let fechaCurso = "";
-  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(obtenerViernesMasReciente(new Date()));
+  let fechaCambio = fechaRef;
 
   if (opcion === "SI") {
     fechaCurso = obtenerSiguienteViernesIso(fechaRef);
     nuevoEstado = "En Clases";
     motivo = "Marcado en curso de evangelismo";
   } else if (opcion === "INACTIVO") {
+    const inpFecha = prompt(
+      `Fecha de inicio de inactividad para ${hermano.Nombres_Apellidos} (AAAA-MM-DD):`,
+      fechaRef
+    );
+    if (inpFecha === null) {
+      renderMatriculados();
+      return;
+    }
+    const fInicio = claveFecha(inpFecha);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fInicio)) {
+      alert("Fecha inválida. Usa el formato AAAA-MM-DD (por ejemplo: 2026-09-25).");
+      renderMatriculados();
+      return;
+    }
+
+    const inpMotivo = prompt(
+      `Motivo de inactividad para ${hermano.Nombres_Apellidos} (ej. Inasistencia, Salud, Retiro temporal):`,
+      "Inasistencia"
+    );
+    if (inpMotivo === null) {
+      renderMatriculados();
+      return;
+    }
+
     nuevoEstado = "Inactivo";
-    motivo = "Inactivo (retirado por inasistencia a cursos/evangelismo)";
+    fechaCambio = fInicio;
+    motivo = String(inpMotivo || "").trim() || "Inactivo";
+
+    const tramoAbierto = (DB.historialInactividad || []).find(
+      h => String(h.ID_Hermano).trim() === String(idHermano).trim() && !claveFecha(h.Fecha_Fin)
+    );
+    if (tramoAbierto) {
+      tramoAbierto.Fecha_Inicio = fInicio;
+      tramoAbierto.Motivo = motivo;
+    } else {
+      DB.historialInactividad.push({
+        ID_Hermano: String(idHermano).trim(),
+        Nombres_Apellidos: hermano.Nombres_Apellidos || "",
+        Obra: hermano.Obra || "",
+        Fecha_Inicio: fInicio,
+        Fecha_Fin: "",
+        Motivo: motivo
+      });
+    }
   } else {
     nuevoEstado = "Activo";
     motivo = "";
     fechaCurso = "";
+
+    if (estadoAnterior === "Inactivo") {
+      const inpRegreso = prompt(
+        `Fecha de regreso (Fecha_Fin) a Activo para ${hermano.Nombres_Apellidos} (AAAA-MM-DD):`,
+        fechaRef
+      );
+      if (inpRegreso === null) {
+        renderMatriculados();
+        return;
+      }
+      const fFin = claveFecha(inpRegreso);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fFin)) {
+        alert("Fecha inválida. Usa el formato AAAA-MM-DD (por ejemplo: 2026-12-05).");
+        renderMatriculados();
+        return;
+      }
+      fechaCambio = fFin;
+
+      const tramosAbiertos = (DB.historialInactividad || []).filter(
+        h => String(h.ID_Hermano).trim() === String(idHermano).trim() && !claveFecha(h.Fecha_Fin)
+      );
+      const ultimoTramo = tramosAbiertos[tramosAbiertos.length - 1];
+      if (ultimoTramo) {
+        ultimoTramo.Fecha_Fin = fFin;
+      }
+    }
   }
 
   hermano.Estado = nuevoEstado;
   hermano.Motivo_Clases = motivo;
   hermano.Fecha_Curso = fechaCurso;
+  hermano.Fecha_Cambio_Estado = fechaCambio;
 
   renderWidgetClases();
   renderMatriculados();
@@ -1379,7 +1451,7 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
     estado: nuevoEstado,
     motivo: motivo,
     fecha_curso: fechaCurso,
-    fecha_cambio: fechaRef
+    fecha_cambio: fechaCambio
   });
 }
 
