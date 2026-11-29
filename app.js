@@ -169,6 +169,8 @@ function estaBloqueadoEnFecha(hermano, fechaConsultaIso) {
 function esCandidatoCurso(hermano) {
   const est = normalizarEstado(hermano.Estado);
   if (est === "Inactivo") return false;
+  const motivo = String(hermano.Motivo_Clases || "").trim().toUpperCase();
+  if (motivo.startsWith("APTO")) return false;
   const inj = Number(hermano.Injustificadas_Mes_Actual) || 0;
   const just = Number(hermano.Justificadas_Mes_Actual) || 0;
   if (est === "Activo") {
@@ -1372,6 +1374,7 @@ function obtenerMotivoHermano(m, inj, just) {
   const motivoSheet = String(m.Motivo_Clases || "").trim();
   if (est === "Inactivo") return "Inactivo (retirado por inasistencia a cursos/evangelismo)";
   if (est === "En Clases") return motivoSheet || "En curso de evangelismo";
+  if (motivoSheet.toUpperCase().startsWith("APTO")) return motivoSheet;
   if (inj >= 3) return "Alcanzó 3 faltas injust. en el mes (Candidato)";
   if (just >= 4) return "Alcanzó 4 faltas just. en el mes (Candidato)";
   if (inj === 2) return "2 faltas injust. en el mes";
@@ -1570,22 +1573,27 @@ async function decidirCandidatoNoCurso(idHermano) {
   if (!hermano) return;
 
   const ok = confirm(
-    `¿Confirmas que ${hermano.Nombres_Apellidos} (${hermano.Obra}) NO entra a curso?\n\nSeguirá activo y apto para el siguiente viernes.`
+    `¿Confirmas que ${hermano.Nombres_Apellidos} (${hermano.Obra}) NO entra a curso?\n\nQuedará marcado como APTO y seguirá activo.`
   );
   if (!ok) return;
 
+  const motivoApto = "APTO - No pasa a curso";
   hermano.Estado = "Activo";
-  hermano.Motivo_Clases = "";
+  hermano.Motivo_Clases = motivoApto;
   hermano.Fecha_Curso = "";
-  hermano.Injustificadas_Mes_Actual = 0;
-  hermano.Justificadas_Mes_Actual = 0;
 
   renderWidgetClases();
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
 
-  await enviarAccion({ action: "aprobarHermano", id_hermano: idHermano });
+  await enviarAccion({
+    action: "setEstadoHermano",
+    id_hermano: idHermano,
+    estado: "Activo",
+    motivo: motivoApto,
+    fecha_curso: ""
+  });
 }
 
 async function decidirCandidatoSiCurso(idHermano) {
