@@ -1182,8 +1182,7 @@ function renderListaAsistencia() {
   const obraFiltro = document.getElementById("reg-obra").value;
   const lista = DB.matriculados.filter(m => {
    if (estaInactivoEnFecha(m, fecha)) return false;
-     const est = normalizarEstado(m.Estado);
-    return est !== "Inactivo" && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro);
+   return obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro;
   });
   const container = document.getElementById("lista-asistencia-body");
 
