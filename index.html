@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
   <style>
   .flatpickr-calendar .flatpickr-day {
     color: #1e293b;
@@ -114,6 +114,10 @@
       <button type="button" onclick="cambiarTab('asistencia')" id="tab-asistencia" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">2. Tomar Asistencia (Viernes)</button>
       <button type="button" onclick="cambiarTab('cuotas')" id="tab-cuotas" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">3. Cuotas (S/ 2.00)</button>
       <button type="button" onclick="cambiarTab('matriculados')" id="tab-matriculados" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">4. Matriculados</button>
+      <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="py-3.5 text-slate-600 hover:text-amber-700 whitespace-nowrap flex items-center gap-1.5">
+        <span>5. Candidatos</span>
+        <span id="badge-count-candidatos" class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+      </button>
     </div>
   </nav>
 
@@ -363,6 +367,30 @@
         </table>
       </div>
     </section>
+
+    <section id="view-candidatos" class="hidden space-y-6">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-amber-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Candidatos a Curso de Evangelismo</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Solo se muestran hermanos activos que alcanzaron el límite de faltas en el mes (3+ injustificadas o 4+ justificadas) para conversar con el pastor.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="filtro-obra-candidatos" class="text-xs font-bold text-slate-600 uppercase">Obra:</label>
+          <select id="filtro-obra-candidatos" onchange="renderCandidatos()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-slate-50">
+            <option value="TODAS">Todas las Obras</option>
+            <option value="Los Olivos">Los Olivos</option>
+            <option value="Nuevo Amanecer">Nuevo Amanecer</option>
+            <option value="Los Heraldos">Los Heraldos</option>
+            <option value="SJL">SJL</option>
+            <option value="Belaunde">Belaunde</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
   </main>
 
   <!-- Pestañas flotantes en el borde derecho a media altura -->
@@ -429,6 +457,6 @@
     </div>
   </aside>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
