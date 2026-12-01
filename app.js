@@ -1260,9 +1260,9 @@ function renderListaAsistencia() {
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
           ${[
-            { c: 1, lbl: "1 • Presente", cls: "bg-emerald-600 text-white" },
-            { c: 2, lbl: "2 • Justif.", cls: "bg-amber-500 text-white" },
-            { c: 0, lbl: "0 • Injust.", cls: "bg-red-600 text-white" }
+            { c: 1, lbl: "Presente", cls: "bg-emerald-600 text-white" },
+            { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
+            { c: 0, lbl: "Injust.", cls: "bg-red-600 text-white" }
           ].map(btn => `
             <button type="button" onclick="setCodigo('${m.ID}', ${btn.c})"
               class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
