@@ -1148,15 +1148,27 @@ function cargarFormularioFecha() {
   DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha)).forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
     const codGuardado = (found !== undefined && found.Codigo !== "" && found.Codigo !== null) ? Number(found.Codigo) : null;
+    const codigoNormalizado = codGuardado === 3 ? 1 : codGuardado;
+    const esPresenteGuardado = codigoNormalizado === 1;
+
     const multaGuardada = (DB.multasPolo || []).some(mp =>
       String(mp.ID_Hermano || "").trim() === String(m.ID).trim() &&
       claveFecha(mp.Fecha_Multa) === fecha &&
       String(mp.Estado_Pago || "Pendiente").trim() === "Pendiente"
     );
+
+    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
+    const sedeGuardadaRaw = found ? String(found.Sede_Asistencia || "").trim() : "";
+    const sedeGuardadaNorm = sedeGuardadaRaw ? (normalizarObraTexto(sedeGuardadaRaw) || sedeGuardadaRaw) : sedeBase;
+    const vanGuardada = esPresenteGuardado && found
+      ? ["SI", "SÍ", "TRUE", "1", "YES"].includes(String(found.En_Van || "").trim().toUpperCase())
+      : false;
+
     formState[m.ID] = {
-      codigo: codGuardado === 3 ? 1 : codGuardado,
-      observacion: found ? (found.Observacion || "") : "",
-      sinPolo: multaGuardada
+      codigo: codigoNormalizado,
+      sinPolo: multaGuardada,
+      enVan: esPresenteGuardado ? vanGuardada : false,
+      sedeAsistencia: esPresenteGuardado ? (OBRAS.includes(sedeGuardadaNorm) ? sedeGuardadaNorm : sedeBase) : sedeBase
     };
   });
 
@@ -1214,7 +1226,30 @@ function renderListaAsistencia() {
         ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
         : "");
 
-    const st = formState[m.ID] || { codigo: null, observacion: "", sinPolo: false };
+    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
+    const st = formState[m.ID] || {
+      codigo: null,
+      sinPolo: false,
+      enVan: false,
+      sedeAsistencia: sedeBase
+    };
+    const esPresente = st.codigo === 1;
+    const sedeActual = st.sedeAsistencia || sedeBase;
+    const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
+
+    const controlesPresenteHtml = esPresente ? `
+      <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
+        <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+        <span>Van</span>
+      </label>
+      <div class="inline-flex items-center gap-1 bg-white border ${sedeActual !== sedeBase ? "border-indigo-400 bg-indigo-50/60" : "border-slate-300"} rounded px-1.5 py-1 text-xs">
+        <span class="select-none" title="Sede de asistencia">📍</span>
+        <select onchange="setSedeAsistencia('${m.ID}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs pr-0.5">
+          ${opcionesSede.map(op => `<option value="${op}" ${op === sedeActual ? "selected" : ""}>${op}</option>`).join("")}
+        </select>
+      </div>
+    ` : "";
+
     return `
       <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 ${bloqueado ? "bg-red-50/40" : "hover:bg-slate-50"}">
         <div class="min-w-[200px]">
@@ -1236,9 +1271,9 @@ function renderListaAsistencia() {
           `).join("")}
           <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
             <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
-            <span>Sin polo (S/ 1)</span>
+            <span>Sin polo</span>
           </label>
-          <input type="text" value="${st.observacion}" onchange="setObs('${m.ID}', this.value)" placeholder="Nota..." class="border border-slate-200 rounded px-2 py-1 text-xs w-full sm:w-32 mt-1 sm:mt-0 sm:ml-2" />
+          ${controlesPresenteHtml}
         </div>
       </div>
     `;
@@ -1246,20 +1281,50 @@ function renderListaAsistencia() {
 }
 
 function setCodigo(id, cod) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
-  formState[id].codigo = (formState[id].codigo === cod) ? null : cod;
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  if (!formState[id]) {
+    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+  }
+  const nuevoCod = (formState[id].codigo === cod) ? null : cod;
+  formState[id].codigo = nuevoCod;
+  if (nuevoCod !== 1) {
+    formState[id].enVan = false;
+    formState[id].sedeAsistencia = sedeBase;
+  } else if (!formState[id].sedeAsistencia) {
+    formState[id].sedeAsistencia = sedeBase;
+  }
   renderListaAsistencia();
 }
 
 function setSinPolo(id, checked) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  if (!formState[id]) {
+    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+  }
   formState[id].sinPolo = Boolean(checked);
   renderListaAsistencia();
 }
 
-function setObs(id, txt) {
-  if (!formState[id]) formState[id] = { codigo: null, observacion: "", sinPolo: false };
-  formState[id].observacion = txt;
+function setEnVan(id, checked) {
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  if (!formState[id]) {
+    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+  }
+  formState[id].enVan = formState[id].codigo === 1 ? Boolean(checked) : false;
+  renderListaAsistencia();
+}
+
+function setSedeAsistencia(id, sedeElegida) {
+  const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
+  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  if (!formState[id]) {
+    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+  }
+  formState[id].sedeAsistencia = sedeElegida || sedeBase;
+  renderListaAsistencia();
 }
 
 async function guardarSoloAsistencia() {
@@ -1279,13 +1344,29 @@ async function guardarSoloAsistencia() {
   btn.disabled = true;
   btn.textContent = "Guardando...";
 
-  const registros = activosFiltrados.map(m => ({
-    id_hermano: m.ID,
-    nombre: m.Nombres_Apellidos,
-    obra: m.Obra,
-    codigo: formState[m.ID].codigo,
-    observacion: formState[m.ID].observacion || ""
-  }));
+  const registros = activosFiltrados.map(m => {
+    const st = formState[m.ID] || {};
+    const cod = st.codigo;
+    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || "";
+    const esPresente = Number(cod) === 1;
+    const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
+    const enVan = esPresente ? Boolean(st.enVan) : false;
+    const obsPartes = [];
+    if (enVan) obsPartes.push("Van");
+    if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(m.Obra)) {
+      obsPartes.push(`Sede: ${sedeAsis}`);
+    }
+
+    return {
+      id_hermano: m.ID,
+      nombre: m.Nombres_Apellidos,
+      obra: m.Obra,
+      codigo: cod,
+      observacion: obsPartes.join(" • "),
+      sede_asistencia: sedeAsis,
+      en_van: enVan
+    };
+  });
 
   const multas = activosFiltrados
     .filter(m => Boolean(formState[m.ID]?.sinPolo))
@@ -1294,7 +1375,7 @@ async function guardarSoloAsistencia() {
       nombre: m.Nombres_Apellidos,
       obra: m.Obra,
       monto: 1,
-      observacion: formState[m.ID]?.observacion || "Sin polo el viernes"
+      observacion: "Sin polo el viernes"
     }));
 
   const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
