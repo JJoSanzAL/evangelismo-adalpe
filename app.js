@@ -130,6 +130,29 @@ function mesClave(val, fechaVal) {
   return "";
 }
 
+function obtenerPrimerViernesMesLocal(anio, mesIndex0) {
+  const d = new Date(anio, mesIndex0, 1, 23, 59, 59, 999);
+  const diff = (5 - d.getDay() + 7) % 7;
+  d.setDate(1 + diff);
+  return d;
+}
+
+function obtenerMomentoBloqueoMes(mesYyyyMm) {
+  if (!/^\d{4}-\d{2}$/.test(mesYyyyMm)) return null;
+  const anio = Number(mesYyyyMm.slice(0, 4));
+  const mesIdx0 = Number(mesYyyyMm.slice(5, 7)) - 1;
+  return obtenerPrimerViernesMesLocal(anio, mesIdx0 + 1);
+}
+
+function esMesCerrado(fechaIso, ahoraDate = new Date()) {
+  const f = claveFecha(fechaIso);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
+  const mesRegistro = f.substring(0, 7);
+  const momentoCierre = obtenerMomentoBloqueoMes(mesRegistro);
+  if (!momentoCierre) return false;
+  return ahoraDate.getTime() > momentoCierre.getTime();
+}
+
 function normalizarEstado(val) {
   return String(val || "").trim();
 }
@@ -894,9 +917,9 @@ function renderDashboard() {
     data: {
       labels,
       datasets: [
-        { label: "Presentes (1)", data: seriePres, backgroundColor: "#16a34a" },
-        { label: "F. Justificada (2)", data: serieJust, backgroundColor: "#f59e0b" },
-        { label: "F. Injustificada (0)", data: serieInj, backgroundColor: "#dc2626" }
+        { label: "Presentes", data: seriePres, backgroundColor: "#16a34a" },
+        { label: "F. Justificada", data: serieJust, backgroundColor: "#f59e0b" },
+        { label: "F. Injustificada", data: serieInj, backgroundColor: "#dc2626" }
       ]
     },
     options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
@@ -1131,8 +1154,46 @@ function renderWidgetClases() {
 /* =========================================================
    7. REGISTRO DE ASISTENCIA Y EVANGELISMO (VIERNES)
    ========================================================= */
+function aplicarEstadoBloqueoMesFormulario(bloqueadoMes, fecha) {
+  const btnAsis = document.getElementById("btn-guardar-asis");
+  const btnEvang = document.getElementById("btn-guardar-evang");
+
+  if (btnAsis) {
+    btnAsis.disabled = bloqueadoMes;
+    btnAsis.classList.toggle("opacity-50", bloqueadoMes);
+    btnAsis.classList.toggle("cursor-not-allowed", bloqueadoMes);
+  }
+  if (btnEvang) {
+    btnEvang.disabled = bloqueadoMes;
+    btnEvang.classList.toggle("opacity-50", bloqueadoMes);
+    btnEvang.classList.toggle("cursor-not-allowed", bloqueadoMes);
+  }
+
+  OBRAS.forEach(o => {
+    ["ev-", "tr-", "vis-"].forEach(prefix => {
+      const inp = document.getElementById(`${prefix}${o}`);
+      if (inp) {
+        inp.disabled = bloqueadoMes;
+        inp.classList.toggle("bg-slate-100", bloqueadoMes);
+        inp.classList.toggle("cursor-not-allowed", bloqueadoMes);
+      }
+    });
+  });
+
+  if (bloqueadoMes) {
+    const mesReg = fecha.substring(0, 7);
+    const cierreIso = fechaLocalIso(obtenerMomentoBloqueoMes(mesReg));
+    const badge = document.getElementById("contador-rapido");
+    if (badge) {
+      badge.textContent = `🔒 Mes ${mesReg} cerrado desde las 23:59:59 del ${fechaDMA(cierreIso)} — Solo lectura`;
+      badge.className = "text-xs font-bold text-red-800 bg-red-100 border border-red-300 px-2.5 py-1 rounded";
+    }
+  }
+}
+
 function cargarFormularioFecha() {
   const fecha = claveFecha(document.getElementById("reg-fecha").value);
+  const bloqueadoMes = esMesCerrado(fecha);
   formState = {};
   const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
 
@@ -1205,10 +1266,12 @@ function cargarFormularioFecha() {
   }).join("");
 
   renderListaAsistencia();
+  aplicarEstadoBloqueoMesFormulario(bloqueadoMes, fecha);
 }
 
 function renderListaAsistencia() {
   const fecha = claveFecha(document.getElementById("reg-fecha").value);
+  const bloqueadoMes = esMesCerrado(fecha);
   const obraFiltro = document.getElementById("reg-obra").value;
   const lista = DB.matriculados.filter(m => {
     if (estaInactivoEnFecha(m, fecha)) return false;
@@ -1217,11 +1280,12 @@ function renderListaAsistencia() {
   const container = document.getElementById("lista-asistencia-body");
 
   container.innerHTML = lista.map(m => {
-    const bloqueado = estaBloqueadoEnFecha(m, fecha);
+    const bloqueadoHermano = estaBloqueadoEnFecha(m, fecha);
+    const bloqueado = bloqueadoMes || bloqueadoHermano;
     const est = normalizarEstado(m.Estado);
     const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
     const badgeCurso = est === "En Clases"
-      ? `<span class="ml-2 text-[10px] font-extrabold ${bloqueado ? "bg-red-100 text-red-800 border-red-300" : "bg-amber-100 text-amber-800 border-amber-300"} border px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
+      ? `<span class="ml-2 text-[10px] font-extrabold ${bloqueadoHermano ? "bg-red-100 text-red-800 border-red-300" : "bg-amber-100 text-amber-800 border-amber-300"} border px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
       : (esCandidatoCurso(m)
         ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
         : "");
@@ -1237,18 +1301,63 @@ function renderListaAsistencia() {
     const sedeActual = st.sedeAsistencia || sedeBase;
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
-    const controlesPresenteHtml = esPresente ? `
-      <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
-        <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-        <span>Van</span>
-      </label>
-      <div class="inline-flex items-center gap-1 bg-white border ${sedeActual !== sedeBase ? "border-indigo-400 bg-indigo-50/60" : "border-slate-300"} rounded px-1.5 py-1 text-xs">
-        <span class="select-none" title="Sede de asistencia">📍</span>
-        <select onchange="setSedeAsistencia('${m.ID}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs pr-0.5">
-          ${opcionesSede.map(op => `<option value="${op}" ${op === sedeActual ? "selected" : ""}>${op}</option>`).join("")}
-        </select>
-      </div>
-    ` : "";
+    let controlesHtml = "";
+
+    if (bloqueadoMes) {
+      const partesBloqueo = [];
+      if (st.codigo === 1) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white">Presente</span>`);
+      } else if (st.codigo === 2) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 text-white">Justif.</span>`);
+      } else if (st.codigo === 0) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
+      } else {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
+      }
+
+      if (st.sinPolo) {
+        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
+      }
+      if (esPresente && st.enVan) {
+        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
+      }
+      if (esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
+        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
+      }
+
+      controlesHtml = partesBloqueo.join("");
+    } else {
+      const controlesPresenteHtml = esPresente ? `
+        <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.enVan ? "bg-sky-100 text-sky-900 border-sky-400" : "bg-white text-slate-600 border-slate-300 hover:bg-sky-50"}">
+          <input type="checkbox" ${st.enVan ? "checked" : ""} onchange="setEnVan('${m.ID}', this.checked)" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+          <span>Van</span>
+        </label>
+        <div class="inline-flex items-center gap-1 bg-white border ${sedeActual !== sedeBase ? "border-indigo-400 bg-indigo-50/60" : "border-slate-300"} rounded px-1.5 py-1 text-xs">
+          <span class="select-none" title="Sede de asistencia">📍</span>
+          <select onchange="setSedeAsistencia('${m.ID}', this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer text-xs pr-0.5">
+            ${opcionesSede.map(op => `<option value="${op}" ${op === sedeActual ? "selected" : ""}>${op}</option>`).join("")}
+          </select>
+        </div>
+      ` : "";
+
+      controlesHtml = `
+        ${[
+          { c: 1, lbl: "Presente", cls: "bg-emerald-600 text-white" },
+          { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
+          { c: 0, lbl: "Injust.", cls: "bg-red-600 text-white" }
+        ].map(btn => `
+          <button type="button" onclick="setCodigo('${m.ID}', ${btn.c})"
+            class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+            ${btn.lbl}
+          </button>
+        `).join("")}
+        <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
+          <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+          <span>Sin polo</span>
+        </label>
+        ${controlesPresenteHtml}
+      `;
+    }
 
     return `
       <div class="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 ${bloqueado ? "bg-red-50/40" : "hover:bg-slate-50"}">
@@ -1259,21 +1368,7 @@ function renderListaAsistencia() {
           ${badgeCurso}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          ${[
-            { c: 1, lbl: "Presente", cls: "bg-emerald-600 text-white" },
-            { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
-            { c: 0, lbl: "Injust.", cls: "bg-red-600 text-white" }
-          ].map(btn => `
-            <button type="button" onclick="setCodigo('${m.ID}', ${btn.c})"
-              class="px-2.5 py-1.5 rounded text-xs font-bold border transition ${st.codigo === btn.c ? btn.cls + ' border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
-              ${btn.lbl}
-            </button>
-          `).join("")}
-          <label class="inline-flex items-center gap-1 px-2 py-1.5 rounded border text-xs font-bold cursor-pointer select-none transition ${st.sinPolo ? "bg-amber-100 text-amber-900 border-amber-400" : "bg-white text-slate-600 border-slate-300 hover:bg-amber-50"}">
-            <input type="checkbox" ${st.sinPolo ? "checked" : ""} onchange="setSinPolo('${m.ID}', this.checked)" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
-            <span>Sin polo</span>
-          </label>
-          ${controlesPresenteHtml}
+          ${controlesHtml}
         </div>
       </div>
     `;
@@ -1281,6 +1376,11 @@ function renderListaAsistencia() {
 }
 
 function setCodigo(id, cod) {
+  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
+  if (esMesCerrado(fecha)) {
+    alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
+    return;
+  }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
   if (!formState[id]) {
@@ -1298,6 +1398,11 @@ function setCodigo(id, cod) {
 }
 
 function setSinPolo(id, checked) {
+  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
+  if (esMesCerrado(fecha)) {
+    alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
+    return;
+  }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
   if (!formState[id]) {
@@ -1308,6 +1413,11 @@ function setSinPolo(id, checked) {
 }
 
 function setEnVan(id, checked) {
+  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
+  if (esMesCerrado(fecha)) {
+    alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
+    return;
+  }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
   if (!formState[id]) {
@@ -1318,6 +1428,11 @@ function setEnVan(id, checked) {
 }
 
 function setSedeAsistencia(id, sedeElegida) {
+  const fecha = claveFecha(document.getElementById("reg-fecha")?.value);
+  if (esMesCerrado(fecha)) {
+    alert(`El mes ${fecha.substring(0, 7)} está cerrado y no se puede modificar.`);
+    return;
+  }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
   if (!formState[id]) {
@@ -1329,6 +1444,10 @@ function setSedeAsistencia(id, sedeElegida) {
 
 async function guardarSoloAsistencia() {
   const fecha = claveFecha(document.getElementById("reg-fecha").value);
+  if (esMesCerrado(fecha)) {
+    alert(`El mes ${fecha.substring(0, 7)} está cerrado. No se puede guardar asistencia para ${fechaDMA(fecha)}.`);
+    return;
+  }
   const obraFiltro = document.getElementById("reg-obra").value;
 
   const activosFiltrados = DB.matriculados
@@ -1391,10 +1510,15 @@ async function guardarSoloAsistencia() {
 }
 
 async function guardarSoloEvangelismo() {
+  const fecha = claveFecha(document.getElementById("reg-fecha").value);
+  if (esMesCerrado(fecha)) {
+    alert(`El mes ${fecha.substring(0, 7)} está cerrado. No se puede guardar evangelismo para ${fechaDMA(fecha)}.`);
+    return;
+  }
+
   const btn = document.getElementById("btn-guardar-evang");
   btn.disabled = true;
   btn.textContent = "Guardando...";
-  const fecha = claveFecha(document.getElementById("reg-fecha").value);
 
   const evangelismo = OBRAS.map(o => {
     const visNum = Number(document.getElementById(`vis-${o}`).value) || 0;
