@@ -1685,7 +1685,8 @@ function renderDashboard() {
 
   const esModoMesTotalAdalpe = (fecha === "TODAS" && obra === "TODAS");
   const esModoMesObraEspecifica = (fecha === "TODAS" && obra !== "TODAS");
-  const resumenMesAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
+  const esModoViernesTotalAdalpe = (fecha !== "TODAS" && obra === "TODAS");
+  const resumenApoyoAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
 
   const divisorHermanos = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
   const promEvangPorPresente = divisorHermanos > 0 ? (totEvang / divisorHermanos).toFixed(1) : "0.0";
@@ -1694,8 +1695,16 @@ function renderDashboard() {
   const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
   if (apoyoBadgeEl) {
     if (esModoMesTotalAdalpe) {
-      if (resumenMesAdalpe.lineas.length > 0) {
-        apoyoBadgeEl.innerHTML = resumenMesAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
+      if (resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
+        apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
+      } else {
+        apoyoBadgeEl.textContent = "";
+        apoyoBadgeEl.className = "hidden";
+      }
+    } else if (esModoViernesTotalAdalpe) {
+      if (resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoBadgeEl.innerHTML = resumenApoyoAdalpe.lineas.map(l => `<div>${l}</div>`).join("");
         apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
       } else {
         apoyoBadgeEl.textContent = "";
@@ -1728,7 +1737,7 @@ function renderDashboard() {
     }
   }
 
-  const hayVanEnKpi = (fecha !== "TODAS") && (desgloseKpi.enVan > 0);
+  const hayVanEnKpi = (fecha !== "TODAS") && (obra !== "TODAS") && (desgloseKpi.enVan > 0);
   renderizarEtiquetaVanMisionera("badge-van-evang", hayVanEnKpi, "blue");
   renderizarEtiquetaVanMisionera("badge-van-tratados", hayVanEnKpi, "orange");
 
@@ -2024,6 +2033,108 @@ function renderDashboard() {
     },
     plugins: [valoresBarrasAsisPlugin]
   });
+
+  const valoresBarrasEvangPlugin = {
+    id: "valoresBarrasEvangPlugin",
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      ctx.save();
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+
+      const metaEv = chart.getDatasetMeta(0);
+      if (metaEv && metaEv.data) {
+        metaEv.data.forEach((bar, idx) => {
+          const val = serieEv[idx] || 0;
+          ctx.fillStyle = "#1d4ed8";
+          ctx.fillText(String(val), bar.x, bar.y - 3);
+        });
+      }
+
+      const metaTr = chart.getDatasetMeta(1);
+      if (metaTr && metaTr.data) {
+        metaTr.data.forEach((bar, idx) => {
+          const val = serieTr[idx] || 0;
+          ctx.fillStyle = "#c2410c";
+          ctx.fillText(String(val), bar.x, bar.y - 3);
+        });
+      }
+      ctx.restore();
+    }
+  };
+
+  const maxEv = Math.max(10, ...serieEv);
+  const maxTr = Math.max(50, ...serieTr);
+
+  if (chartEvang) chartEvang.destroy();
+  chartEvang = new Chart(document.getElementById("chart-evangelismo"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Evangelizados",
+          data: serieEv,
+          backgroundColor: "#2563eb",
+          borderRadius: 5,
+          yAxisID: "yEv"
+        },
+        {
+          label: "Tratados",
+          data: serieTr,
+          backgroundColor: "#f97316",
+          borderRadius: 5,
+          yAxisID: "yTr"
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: {
+        padding: { top: 14 }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
+        },
+        yEv: {
+          beginAtZero: true,
+          suggestedMax: Math.ceil(maxEv * 1.22),
+          position: "left",
+          grid: { color: "rgba(148, 163, 184, 0.16)" },
+          ticks: { precision: 0, font: { size: 10 }, color: "#1d4ed8" }
+        },
+        yTr: {
+          beginAtZero: true,
+          suggestedMax: Math.ceil(maxTr * 1.22),
+          position: "right",
+          grid: { drawOnChartArea: false },
+          ticks: { precision: 0, font: { size: 10 }, color: "#c2410c" }
+        }
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 10,
+            boxHeight: 10,
+            padding: 10,
+            font: { size: 10, weight: "600" }
+          }
+        },
+        tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10
+        }
+      }
+    },
+    plugins: [valoresBarrasEvangPlugin]
+  });
+}
 
   const valoresBarrasEvangPlugin = {
     id: "valoresBarrasEvangPlugin",
