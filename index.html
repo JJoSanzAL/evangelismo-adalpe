@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <style>
   .flatpickr-calendar .flatpickr-day {
     color: #1e293b;
@@ -186,13 +186,16 @@
         </div>
 
         <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
-          <p class="text-xs font-bold text-slate-500 uppercase">Faltas y Visitas</p>
+          <p class="text-xs font-bold text-slate-500 uppercase">Faltas, Visitas y Curso</p>
           <div class="flex items-center justify-between mt-2 text-sm font-bold">
             <span class="text-amber-700">Just: <b id="kpi-just">0</b></span>
             <span class="text-red-700">Injust: <b id="kpi-injust">0</b></span>
             <span class="text-sky-700">Visitas: <b id="kpi-visitas">0</b></span>
           </div>
-          <p class="text-xs text-slate-500 mt-3">Matriculados activos: <b id="kpi-activos">0</b></p>
+          <div class="flex items-center justify-between text-xs text-slate-500 mt-3">
+            <span>Activos: <b id="kpi-activos">0</b></span>
+            <span class="text-red-700 font-semibold">En curso (per.): <b id="kpi-en-curso-periodo">0</b> (<span id="kpi-prom-semanas-curso">0</span> sem.)</span>
+          </div>
         </div>
       </div>
 
@@ -351,17 +354,30 @@
         </div>
       </div>
 
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="subtab-mat-activos" onclick="cambiarSubtabMatriculados('activos')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white shadow-sm transition">
+            Activos (<span id="count-subtab-activos">0</span>)
+          </button>
+          <button type="button" id="subtab-mat-curso" onclick="cambiarSubtabMatriculados('curso')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-800 transition">
+            En Curso (<span id="count-subtab-curso">0</span>)
+          </button>
+          <button type="button" id="subtab-mat-inactivos" onclick="cambiarSubtabMatriculados('inactivos')"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            Inactivos (<span id="count-subtab-inactivos">0</span>)
+          </button>
+        </div>
+        <p id="subtab-mat-descripcion" class="text-xs text-slate-500">
+          Matriculados activos y sus faltas acumuladas en el mes.
+        </p>
+      </div>
+
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
         <table class="w-full text-xs text-left">
           <thead class="bg-slate-800 text-white uppercase">
-            <tr>
-              <th class="px-4 py-3">ID</th>
-              <th class="px-4 py-3">Nombres y Apellidos</th>
-              <th class="px-4 py-3">Obra</th>
-              <th class="px-4 py-3">Estado / En Curso</th>
-              <th class="px-4 py-3">Faltas Mes Actual (Injust / Just)</th>
-              <th class="px-4 py-3">Motivo</th>
-            </tr>
+            <tr id="matriculados-thead"></tr>
           </thead>
           <tbody id="matriculados-tbody" class="divide-y divide-slate-200"></tbody>
         </table>
@@ -393,7 +409,6 @@
     </section>
   </main>
 
-  <!-- Pestañas flotantes en el borde derecho a media altura -->
   <div
     id="floating-dock"
     class="floating-dock"
@@ -427,7 +442,6 @@
     </button>
   </div>
 
-  <!-- Ventana flotante: Resumen Semanal -->
   <aside id="panel-resumen" class="floating-drawer hidden" aria-label="Resumen Semanal" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
     <div class="bg-blue-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
@@ -449,7 +463,6 @@
     </div>
   </aside>
 
-  <!-- Ventana flotante: Hermanos en Curso -->
   <aside id="panel-curso" class="floating-drawer hidden" aria-label="Hermanos en curso de evangelismo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
     <div class="bg-red-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
@@ -466,7 +479,6 @@
     </div>
   </aside>
 
-  <!-- Ventana flotante: Multas por Polo -->
   <aside id="panel-multas" class="floating-drawer hidden" aria-label="Multas por Polo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
     <div class="bg-amber-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
@@ -482,6 +494,6 @@
     </div>
   </aside>
  
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
