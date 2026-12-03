@@ -107,7 +107,7 @@
       </div>
     </div>
   </header>
-  
+
   <nav id="main-nav" class="app-nav bg-white border-b border-slate-200 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-5 overflow-x-auto text-sm">
       <button type="button" onclick="cambiarTab('dashboard')" id="tab-dashboard" class="py-3.5 tab-active whitespace-nowrap">1. Dashboard y Gráficos</button>
@@ -121,9 +121,9 @@
     </div>
   </nav>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-    <section id="view-dashboard" class="space-y-6">
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+    <section id="view-dashboard" class="space-y-4">
+      <div class="bg-white px-4 py-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <div class="w-full sm:w-auto">
             <label class="block text-[11px] font-bold text-slate-500 uppercase">Periodo (Mes)</label>
@@ -154,61 +154,84 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-emerald-600">
-          <p class="text-xs font-bold text-slate-500 uppercase">Asistencia Efectiva (Presentes)</p>
-          <div class="flex items-baseline justify-between mt-2 gap-2">
-            <div class="flex items-baseline gap-1.5">
-              <h2 id="kpi-presentes" class="text-3xl font-extrabold text-slate-900">0</h2>
-              <span class="text-xs font-semibold text-slate-500">hermanos</span>
-            </div>
-            <span id="kpi-pct-asistencia" class="text-sm font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">0%</span>
-          </div>
-          <p id="kpi-var-asistencia" class="text-xs text-slate-500 mt-2">vs. periodo anterior: —</p>
-        </div>
+<!-- 3 TARJETAS SUPERIORES CON MAYOR ANCHO EN LA 1RA TARJETA -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <!-- 1. Asistencia Efectiva -->
+  <div class="lg:col-span-6 bg-white p-3.5 rounded-xl shadow-sm border-l-4 border-emerald-600 flex flex-col justify-between">
+    <p class="text-xs font-bold text-slate-500 uppercase">Asistencia Efectiva (Presentes)</p>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-blue-600">
-          <p class="text-xs font-bold text-slate-500 uppercase">Personas Evangelizadas</p>
-          <div class="flex items-baseline justify-between mt-2">
-            <h2 id="kpi-evangelizados" class="text-3xl font-extrabold text-slate-900">0</h2>
-            <span class="text-xs font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Almas</span>
-          </div>
-          <p id="kpi-var-evang" class="text-xs text-slate-500 mt-2">vs. periodo anterior: —</p>
+    <div class="flex items-start gap-3 my-1.5 flex-wrap">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex items-baseline gap-1.5">
+          <h2 id="kpi-presentes" class="text-3xl font-extrabold text-slate-900">0</h2>
+          <span class="text-xs font-semibold text-slate-500">hermanos</span>
         </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-orange-500">
-          <p class="text-xs font-bold text-slate-500 uppercase">Tratados Entregados</p>
-          <div class="flex items-baseline justify-between mt-2">
-            <h2 id="kpi-tratados" class="text-3xl font-extrabold text-slate-900">0</h2>
-            <span class="text-xs font-semibold text-orange-700 bg-orange-100 px-2 py-0.5 rounded">Literatura</span>
-          </div>
-          <p id="kpi-var-tratados" class="text-xs text-slate-500 mt-2">vs. periodo anterior: —</p>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-500">
-          <p class="text-xs font-bold text-slate-500 uppercase">Faltas, Visitas y Curso</p>
-          <div class="flex items-center justify-between mt-2 text-sm font-bold">
-            <span class="text-amber-700">Just: <b id="kpi-just">0</b></span>
-            <span class="text-red-700">Injust: <b id="kpi-injust">0</b></span>
-            <span class="text-sky-700">Visitas: <b id="kpi-visitas">0</b></span>
-          </div>
-          <div class="flex items-center justify-between text-xs text-slate-500 mt-3">
-            <span>Activos: <b id="kpi-activos">0</b></span>
-            <span class="text-red-700 font-semibold">En curso (per.): <b id="kpi-en-curso-periodo">0</b> (<span id="kpi-prom-semanas-curso">0</span> sem.)</span>
-          </div>
-        </div>
+        <span id="flecha-asistencia" class="text-2xl leading-none font-black select-none text-slate-400"></span>
       </div>
+      <span id="kpi-apoyo-detalle" class="hidden"></span>
+    </div>
 
+    <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="text-amber-700">Just: <b id="kpi-just">0</b></span>
+        <span class="text-red-700">Injust: <b id="kpi-injust">0</b></span>
+        <span class="text-sky-700">Visitas: <b id="kpi-visitas">0</b></span>
+      </div>
+      <span id="kpi-pct-asistencia" class="text-xs sm:text-sm font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded shrink-0">0%</span>
+    </div>
+
+    <span id="kpi-activos" class="hidden">0</span>
+    <span id="kpi-en-curso-periodo" class="hidden">0</span>
+    <span id="kpi-prom-semanas-curso" class="hidden">0</span>
+    <span id="kpi-var-asistencia" class="hidden"></span>
+  </div>
+
+  <!-- 2. Personas Evangelizadas -->
+  <div class="lg:col-span-3 bg-white p-3.5 rounded-xl shadow-sm border-l-4 border-blue-600 flex flex-col justify-between">
+    <p class="text-xs font-bold text-slate-500 uppercase">Personas Evangelizadas</p>
+
+    <div class="flex items-center gap-2 my-1.5 flex-wrap">
+      <h2 id="kpi-evangelizados" class="text-3xl font-extrabold text-slate-900">0</h2>
+      <span id="flecha-evang" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+      <span id="badge-van-evang" class="hidden"></span>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold text-blue-900">
+      <span class="text-slate-500 font-semibold">Prom. / presente</span>
+      <span id="kpi-prom-evang-presente" class="bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded">0.0</span>
+    </div>
+    <span id="kpi-var-evang" class="hidden"></span>
+  </div>
+
+  <!-- 3. Tratados Entregados -->
+  <div class="lg:col-span-3 bg-white p-3.5 rounded-xl shadow-sm border-l-4 border-orange-500 flex flex-col justify-between">
+    <p class="text-xs font-bold text-slate-500 uppercase">Tratados Entregados</p>
+
+    <div class="flex items-center gap-2 my-1.5 flex-wrap">
+      <h2 id="kpi-tratados" class="text-3xl font-extrabold text-slate-900">0</h2>
+      <span id="flecha-tratados" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+      <span id="badge-van-tratados" class="hidden"></span>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold text-orange-900">
+      <span class="text-slate-500 font-semibold">Tratados / evangelizado</span>
+      <span id="kpi-prom-tratados-evang" class="bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded">0.0</span>
+    </div>
+    <span id="kpi-var-tratados" class="hidden"></span>
+  </div>
+</div>
+
+      <!-- 3 GRÁFICAS DE LÍNEAS ALINEADAS CON LAS 3 TARJETAS -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-12">
-          <h3 class="text-sm font-bold text-slate-800 mb-1">Estadística de Líneas (Tratados, Evangelizados y Hermanos Presentes)</h3>
-          <p class="text-[11px] text-slate-500 mb-3">Muestra la evolución en cada fecha/mes e indica si subió (▲) o bajó (▼) frente al periodo anterior.</p>
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 xl:col-span-12">
+          <h3 class="text-sm font-bold text-slate-800 mb-0.5">Estadística de Líneas (Hermanos Presentes, Evangelizados y Tratados)</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Muestra la evolución de todo el periodo en cada fecha/mes, el valor sobre cada punto y el apoyo en Van en el detalle.</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="p-3 rounded-lg border border-orange-200 bg-orange-50/30">
-              <p class="text-xs font-bold text-orange-800">Tratados Entregados</p>
-              <p id="linea-estado-tratados" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
+            <div class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/30">
+              <p class="text-xs font-bold text-emerald-800">Hermanos Presentes</p>
+              <p id="linea-estado-hermanos" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
               <div class="h-52">
-                <canvas id="chart-var-tratados"></canvas>
+                <canvas id="chart-var-hermanos"></canvas>
               </div>
             </div>
             <div class="p-3 rounded-lg border border-blue-200 bg-blue-50/30">
@@ -218,42 +241,46 @@
                 <canvas id="chart-var-evang"></canvas>
               </div>
             </div>
-            <div class="p-3 rounded-lg border border-emerald-200 bg-emerald-50/30">
-              <p class="text-xs font-bold text-emerald-800">Hermanos Presentes</p>
-              <p id="linea-estado-hermanos" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
+            <div class="p-3 rounded-lg border border-orange-200 bg-orange-50/30">
+              <p class="text-xs font-bold text-orange-800">Tratados Entregados</p>
+              <p id="linea-estado-tratados" class="text-[11px] font-semibold text-slate-600 mb-2">—</p>
               <div class="h-52">
-                <canvas id="chart-var-hermanos"></canvas>
+                <canvas id="chart-var-tratados"></canvas>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-5">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Evolución Semanal / Mensual de Asistencia (Barras)
-          </h3>
-          <div class="h-64">
+      <!-- FILA EJECUTIVA INFERIOR (4 + 4 + 4 PARA DAR MÁS PRESENCIA AL BULLET) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evolución de Asistencia</h3>
+            <p class="text-[11px] text-slate-500">Composición por viernes y tasa efectiva (%)</p>
+          </div>
+          <div class="h-64 flex-1">
             <canvas id="chart-asistencia"></canvas>
           </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Evangelizados y Tratados por Periodo
-          </h3>
-          <div class="h-64">
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Evangelizados y Tratados</h3>
+            <p class="text-[11px] text-slate-500">Comparativo por periodo con doble escala</p>
+          </div>
+          <div class="h-64 flex-1">
             <canvas id="chart-evangelismo"></canvas>
           </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-3">
-          <h3 class="text-sm font-bold text-slate-800 mb-3">
-            Distribución del Periodo (Circular)
-          </h3>
+        <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 xl:col-span-4 flex flex-col">
+          <div class="mb-2">
+            <h3 class="text-sm font-extrabold text-slate-800">Asistencia Efectiva (Bullet)</h3>
+            <p class="text-[11px] text-slate-500">Avance frente a habilitados y umbrales 60% / 80%</p>
+          </div>
 
-          <div class="relative h-64 flex items-center justify-center px-2">
+          <div class="relative h-64 flex-1 flex items-center justify-center">
             <canvas id="chart-dona"></canvas>
 
             <p
@@ -493,7 +520,7 @@
       <p class="text-slate-500 text-center py-2">Sin multas pendientes.</p>
     </div>
   </aside>
- 
-  <script src="app.js?v=5"></script>
+
+  <script src="app.js?v=9"></script>
 </body>
 </html>
