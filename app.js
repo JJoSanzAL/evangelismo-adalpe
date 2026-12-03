@@ -9,7 +9,15 @@ const PERIODOS_CUOTAS = [
   "2027-01", "2027-02"
 ];
 
-let DB = { matriculados: [], asistencia: [], evangelismo: [], cuotas: [], historialInactividad: [], multasPolo: [] };
+let DB = {
+  matriculados: [],
+  asistencia: [],
+  evangelismo: [],
+  cuotas: [],
+  historialInactividad: [],
+  historialCurso: [],
+  multasPolo: []
+};
 let formState = {};
 let visitasCache = {};
 let chartAsis = null, chartDona = null, chartEvang = null;
@@ -19,6 +27,7 @@ let memoriaPin = "";
 let pickerViernes = null;
 let pickersCandidatos = {};
 let panelAbiertoActual = null;
+let subtabMatriculadosActual = "activos";
 window.resumenCopiar = "";
 
 function getUrlActiva() {
@@ -50,6 +59,10 @@ function normalizarDB(data) {
     ? data.historial_inactividad
     : (Array.isArray(data?.historialInactividad) ? data.historialInactividad : []);
 
+  const rawCurso = Array.isArray(data?.historial_curso)
+    ? data.historial_curso
+    : (Array.isArray(data?.historialCurso) ? data.historialCurso : []);
+
   return {
     matriculados: Array.isArray(data?.matriculados) ? data.matriculados : [],
     asistencia: Array.isArray(data?.asistencia) ? data.asistencia : [],
@@ -62,6 +75,16 @@ function normalizarDB(data) {
       Fecha_Inicio: claveFecha(h.Fecha_Inicio || h.fecha_inicio),
       Fecha_Fin: claveFecha(h.Fecha_Fin || h.fecha_fin),
       Motivo: String(h.Motivo || h.motivo || "").trim()
+    })),
+    historialCurso: rawCurso.map(c => ({
+      ID_Registro: String(c.ID_Registro || c.id_registro || "").trim(),
+      ID_Hermano: String(c.ID_Hermano || c.id_hermano || "").trim(),
+      Nombres_Apellidos: String(c.Nombres_Apellidos || c.nombre || "").trim(),
+      Obra: String(c.Obra || c.Obras || c.obra || "").trim(),
+      Fecha_Inicio: claveFecha(c.Fecha_Inicio || c.fecha_inicio),
+      Fecha_Fin: claveFecha(c.Fecha_Fin || c.fecha_fin),
+      Resultado: String(c.Resultado || c.resultado || "").trim(),
+      Observacion: String(c.Observacion || c.observacion || "").trim()
     })),
     multasPolo: Array.isArray(data?.multas_polo) ? data.multas_polo : []
   };
@@ -112,6 +135,19 @@ function fechaDMA(val) {
   const iso = claveFecha(val);
   const p = iso.split("-");
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(val || "");
+}
+
+function calcularSemanasCurso(fechaInicioIso, fechaFinIso) {
+  const ini = claveFecha(fechaInicioIso);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) return 0;
+  const fin = /^\d{4}-\d{2}-\d{2}$/.test(claveFecha(fechaFinIso))
+    ? claveFecha(fechaFinIso)
+    : fechaLocalIso(new Date());
+
+  const dIni = new Date(Number(ini.slice(0, 4)), Number(ini.slice(5, 7)) - 1, Number(ini.slice(8, 10)));
+  const dFin = new Date(Number(fin.slice(0, 4)), Number(fin.slice(5, 7)) - 1, Number(fin.slice(8, 10)));
+  const diffDias = Math.max(0, Math.round((dFin.getTime() - dIni.getTime()) / 86400000));
+  return Math.max(1, Math.ceil(diffDias / 7));
 }
 
 function mesClave(val, fechaVal) {
@@ -174,6 +210,100 @@ function normalizarObraTexto(val) {
   return String(val || "").trim();
 }
 
+function obtenerObraEnFecha(hermano, fechaIso, registroAsisExistente) {
+  const fIso = claveFecha(fechaIso);
+  const idH = typeof hermano === "object" && hermano !== null
+    ? String(hermano.ID || hermano.ID_Hermano || "").trim()
+    : String(hermano || "").trim();
+
+  const reg = registroAsisExistente || (
+    idH && fIso
+      ? (DB.asistencia || []).find(a =>
+          String(a.ID_Hermano || "").trim() === idH &&
+          claveFecha(a.Fecha) === fIso
+        )
+      : null
+  );
+
+  if (reg && String(reg.Obra || "").trim() !== "") {
+    return normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  }
+
+  const obraActual = typeof hermano === "object" && hermano !== null ? String(hermano.Obra || "").trim() : "";
+  return normalizarObraTexto(obraActual) || obraActual || OBRAS[0];
+}
+
+function extraerTextoObservacion(regOrObs) {
+  if (!regOrObs) return "";
+  if (typeof regOrObs === "string") return regOrObs;
+  if (typeof regOrObs === "object") {
+    const keys = [
+      "Observacion", "observacion",
+      "Observaciones", "observaciones",
+      "Motivo", "motivo",
+      "Nota", "nota",
+      "Detalle", "detalle",
+      "Comentario", "comentario"
+    ];
+    const direct = keys
+      .map(k => (regOrObs[k] !== undefined && regOrObs[k] !== null ? String(regOrObs[k]) : ""))
+      .filter(Boolean)
+      .join(" ");
+    if (direct.trim()) return direct;
+
+    const ignoredKeys = new Set([
+      "id", "id_hermano", "ID", "ID_Hermano",
+      "nombre", "nombres", "Nombres_Apellidos",
+      "obra", "Obra", "sede_asistencia", "Sede_Asistencia",
+      "fecha", "Fecha", "anio_mes", "Anio_Mes",
+      "codigo", "Codigo", "en_van", "En_Van"
+    ]);
+    return Object.entries(regOrObs)
+      .filter(([k, v]) => !ignoredKeys.has(k) && v !== undefined && v !== null && typeof v !== "object")
+      .map(([, v]) => String(v).trim())
+      .filter(Boolean)
+      .join(" ");
+  }
+  return "";
+}
+
+function obtenerEtiquetaSuspension(regOrObs) {
+  const txt = extraerTextoObservacion(regOrObs).trim();
+  const txtNorm = txt
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (txtNorm.includes("suspension") || txtNorm.includes("limpieza")) {
+    return txt || "Suspensión";
+  }
+  return "";
+}
+
+function parsearCodigoAsistencia(valOrReg, obsOpcional) {
+  let val = valOrReg;
+  let obsSource = obsOpcional;
+
+  if (valOrReg && typeof valOrReg === "object") {
+    val = valOrReg.Codigo;
+    obsSource = obsOpcional !== undefined ? obsOpcional : valOrReg;
+  }
+
+  if (obtenerEtiquetaSuspension(obsSource)) {
+    return null;
+  }
+
+  if (val === "" || val === null || val === undefined) {
+    return null;
+  }
+
+  const num = Number(String(val).trim());
+  if (!Number.isFinite(num)) return null;
+  if (num === 3) return 1;
+  if (num === 0 || num === 1 || num === 2) return num;
+  return null;
+}
+
 function obtenerViernesMasReciente(fechaBase) {
   const d = new Date(fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate());
   const diff = (d.getDay() + 2) % 7;
@@ -195,11 +325,34 @@ function obtenerSiguienteViernesIso(fechaBaseIso) {
 }
 
 function estaBloqueadoEnFecha(hermano, fechaConsultaIso) {
-  if (normalizarEstado(hermano.Estado) !== "En Clases") return false;
-  const fCurso = claveFecha(hermano.Fecha_Curso);
-  if (!fCurso) return false;
-  if (!fechaConsultaIso) return false;
-  return fechaConsultaIso >= fCurso;
+  const fIso = claveFecha(fechaConsultaIso);
+  if (!fIso) return false;
+
+  const idH = typeof hermano === "object" && hermano !== null
+    ? String(hermano.ID || hermano.ID_Hermano || "").trim()
+    : String(hermano || "").trim();
+
+  if (idH && Array.isArray(DB.historialCurso) && DB.historialCurso.length > 0) {
+    const tramosCurso = DB.historialCurso.filter(c => String(c.ID_Hermano || "").trim() === idH);
+    if (tramosCurso.length > 0) {
+      return tramosCurso.some(t => {
+        const ini = claveFecha(t.Fecha_Inicio);
+        const fin = claveFecha(t.Fecha_Fin);
+        if (!ini || fIso < ini) return false;
+        if (!fin) return fIso >= ini;
+        return fIso >= ini && fIso < fin;
+      });
+    }
+  }
+
+  if (typeof hermano === "object" && hermano !== null) {
+    if (normalizarEstado(hermano.Estado) !== "En Clases") return false;
+    const fCurso = claveFecha(hermano.Fecha_Curso);
+    if (!fCurso) return false;
+    return fIso >= fCurso;
+  }
+
+  return false;
 }
 
 function estaInactivoEnFecha(hermanoOrId, fechaConsultaIso) {
@@ -563,6 +716,7 @@ function cambiarTab(tab) {
   if (targetView) targetView.classList.remove("hidden");
   if (targetTab) targetTab.classList.add("tab-active");
   if (tab === "candidatos") renderCandidatos();
+  if (tab === "matriculados") renderMatriculados();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -755,6 +909,41 @@ function actualizarTextoLineaEstado(elId, arr, unidad) {
   }
 }
 
+function calcularMetricasCursoPeriodo(mes, fecha, obra) {
+  let rangoIni = "";
+  let rangoFin = "";
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    rangoIni = fecha;
+    rangoFin = fecha;
+  } else if (/^\d{4}-\d{2}$/.test(mes)) {
+    const y = Number(mes.slice(0, 4));
+    const m0 = Number(mes.slice(5, 7)) - 1;
+    rangoIni = `${mes}-01`;
+    rangoFin = fechaLocalIso(new Date(y, m0 + 1, 0));
+  }
+
+  const registros = (DB.historialCurso || []).filter(c => {
+    if (obra !== "TODAS" && normalizarObraTexto(c.Obra) !== obra) return false;
+    const ini = claveFecha(c.Fecha_Inicio);
+    const fin = claveFecha(c.Fecha_Fin) || fechaLocalIso(new Date());
+    if (!ini) return false;
+    if (!rangoIni || !rangoFin) return true;
+    return ini <= rangoFin && fin >= rangoIni;
+  });
+
+  const hermanosUnicos = new Set(registros.map(r => String(r.ID_Hermano || "").trim()).filter(Boolean));
+  const semanasArr = registros.map(r => calcularSemanasCurso(r.Fecha_Inicio, r.Fecha_Fin)).filter(n => n > 0);
+  const promSemanas = semanasArr.length > 0
+    ? (semanasArr.reduce((a, b) => a + b, 0) / semanasArr.length).toFixed(1)
+    : "0";
+
+  return {
+    totalHermanos: hermanosUnicos.size,
+    promSemanas
+  };
+}
+
 function renderDashboard() {
   const mes = document.getElementById("filtro-mes").value;
   const fecha = document.getElementById("filtro-fecha").value;
@@ -780,9 +969,9 @@ function renderDashboard() {
 
   const asisActivos = asisFiltrada.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)));
 
-  const pres = asisActivos.filter(r => Number(r.Codigo) === 1).length;
-  const just = asisActivos.filter(r => Number(r.Codigo) === 2).length;
-  const inj = asisActivos.filter(r => Number(r.Codigo) === 0).length;
+  const pres = asisActivos.filter(r => parsearCodigoAsistencia(r) === 1).length;
+  const just = asisActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
+  const inj = asisActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
   const fechasConsideradas = [...new Set([
     ...asisFiltrada.map(r => claveFecha(r.Fecha)),
@@ -797,6 +986,7 @@ function renderDashboard() {
   const totEvang = evangFiltrada.reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const totTrat = evangFiltrada.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
+  const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
   document.getElementById("kpi-presentes").textContent = pres;
   document.getElementById("kpi-pct-asistencia").textContent = `${pct}%`;
@@ -806,6 +996,10 @@ function renderDashboard() {
   document.getElementById("kpi-injust").textContent = inj;
   document.getElementById("kpi-visitas").textContent = vis;
   document.getElementById("kpi-activos").textContent = activos;
+  const elCursoPer = document.getElementById("kpi-en-curso-periodo");
+  const elPromSem = document.getElementById("kpi-prom-semanas-curso");
+  if (elCursoPer) elCursoPer.textContent = cursoMetrics.totalHermanos;
+  if (elPromSem) elPromSem.textContent = cursoMetrics.promSemanas;
 
   const groupKey = mes === "TODOS" ? "MES" : "FECHA";
   const unidadRef = groupKey === "MES" ? "mes anterior" : "semana anterior";
@@ -826,21 +1020,21 @@ function renderDashboard() {
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    Number(r.Codigo) === 1
+    parsearCodigoAsistencia(r) === 1
   ).length);
 
   const serieJust = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    Number(r.Codigo) === 2
+    parsearCodigoAsistencia(r) === 2
   ).length);
 
   const serieInj = claves.map(c => DB.asistencia.filter(r =>
     coincideClave(r, c) &&
     (obra === "TODAS" || normalizarObraTexto(r.Obra) === obra) &&
     !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), claveFecha(r.Fecha)) &&
-    Number(r.Codigo) === 0
+    parsearCodigoAsistencia(r) === 0
   ).length);
 
   const serieEv = claves.map(c => DB.evangelismo
@@ -980,9 +1174,9 @@ function renderResumenSemanal(fechaElegida) {
   const asisSemActivos = asisSem.filter(r => !estaInactivoEnFecha(String(r.ID_Hermano || "").trim(), fechaTarget));
 
   const matriculadosTotal = DB.matriculados.filter(m => !estaInactivoEnFecha(m, fechaTarget) && !estaBloqueadoEnFecha(m, fechaTarget)).length;
-  const presentes = asisSemActivos.filter(r => Number(r.Codigo) === 1);
-  const just = asisSemActivos.filter(r => Number(r.Codigo) === 2).length;
-  const injMarcadas = asisSemActivos.filter(r => Number(r.Codigo) === 0).length;
+  const presentes = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 1);
+  const just = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 2).length;
+  const injMarcadas = asisSemActivos.filter(r => parsearCodigoAsistencia(r) === 0).length;
 
   const registradosUnicos = new Set(asisSemActivos.map(r => String(r.ID_Hermano || "").trim())).size;
   const sinRegistrar = registradosUnicos < matriculadosTotal ? Math.max(0, matriculadosTotal - registradosUnicos) : 0;
@@ -990,16 +1184,85 @@ function renderResumenSemanal(fechaElegida) {
 
   const visitas = obtenerVisitasPorObraYFecha(fechaTarget, "TODAS");
 
-  const countObra = (nombreObraCanon) =>
-    presentes.filter(r =>
-      normalizarObraTexto(r.Obra) === nombreObraCanon
-    ).length;
+  const matriculadosById = new Map();
+  (DB.matriculados || []).forEach(m => {
+    const idKey = String(m.ID || m.ID_Hermano || "").trim();
+    if (idKey) matriculadosById.set(idKey, m);
+  });
 
-  const lo = countObra("Los Olivos");
-  const lh = countObra("Los Heraldos");
-  const bel = countObra("Belaunde");
-  const na = countObra("Nuevo Amanecer");
-  const sjl = countObra("SJL");
+  const esRegistroEnVan = (reg) => {
+    if (!reg) return false;
+    const valVan = String(reg.En_Van ?? reg.en_van ?? "").trim().toUpperCase();
+    if (["SI", "SÍ", "TRUE", "1", "YES"].includes(valVan)) return true;
+    const obsTxt = extraerTextoObservacion(reg)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return /\bvan\b/.test(obsTxt);
+  };
+
+  const obtenerObraOrigenPresente = (reg) => {
+    const idH = String(reg.ID_Hermano || reg.ID || "").trim();
+    const mat = matriculadosById.get(idH);
+    const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
+    const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+    return origenMat || origenReg || "";
+  };
+
+  const obtenerSedeEfectivaPresente = (reg) => {
+    const sedeRaw = String(reg.Sede_Asistencia || reg.sede_asistencia || "").trim();
+    const sedeNorm = sedeRaw ? (normalizarObraTexto(sedeRaw) || sedeRaw) : "";
+    if (sedeNorm && OBRAS.includes(sedeNorm)) return sedeNorm;
+    const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+    if (origenReg && OBRAS.includes(origenReg)) return origenReg;
+    const idH = String(reg.ID_Hermano || reg.ID || "").trim();
+    const mat = matriculadosById.get(idH);
+    const origenMat = mat ? (normalizarObraTexto(mat.Obra) || String(mat.Obra || "").trim()) : "";
+    return origenMat || sedeNorm || origenReg || OBRAS[0];
+  };
+
+  const totalEnVan = presentes.filter(esRegistroEnVan).length;
+
+  const detalleObras = OBRAS.map(obraCanon => {
+    const enSede = presentes.filter(r => obtenerSedeEfectivaPresente(r) === obraCanon);
+    const efectivos = enSede.length;
+
+    let propios = 0;
+    let deOtraObraSinVan = 0;
+    let enVanObra = 0;
+
+    enSede.forEach(r => {
+      const origen = obtenerObraOrigenPresente(r);
+      const usaVan = esRegistroEnVan(r);
+      if (origen === obraCanon) {
+        propios += 1;
+      } else if (usaVan) {
+        enVanObra += 1;
+      } else {
+        deOtraObraSinVan += 1;
+      }
+    });
+
+    const etiquetaObra = obraCanon === "Los Olivos" ? "LO (Central)" : obraCanon;
+    const partesParentesis = [`${propios} propios`];
+    if (deOtraObraSinVan > 0) {
+      partesParentesis.push(`+ ${deOtraObraSinVan} de otra obra`);
+    }
+    let lineaTxt = `- ${etiquetaObra}: ${efectivos} (${partesParentesis.join(" ")})`;
+    if (obraCanon !== "Los Olivos" && enVanObra > 0) {
+      lineaTxt += ` | Van: ${enVanObra}`;
+    }
+
+    return {
+      obraCanon,
+      etiquetaObra,
+      efectivos,
+      propios,
+      deOtraObraSinVan,
+      enVanObra,
+      lineaTxt
+    };
+  });
 
   const tratados = evangSem.reduce((acc, r) => acc + (Number(r.Tratados_Entregados) || 0), 0);
   const evCentral = evangSem
@@ -1010,33 +1273,31 @@ function renderResumenSemanal(fechaElegida) {
     .reduce((acc, r) => acc + (Number(r.Evangelizados) || 0), 0);
   const evTotal = evCentral + evCong;
 
+  const pad2 = (n) => String(n).padStart(2, "0");
+
   window.resumenCopiar = `
-ASISTENCIA CAMPAÑA GENERAL
+ASISTENCIA GENERAL
 
 Matriculados: ${matriculadosTotal}
 Presentes total: ${presentes.length}
-Faltas: ${faltasTotal} (justificadas ${just})
+Faltas: ${faltasTotal} (justificadas ${pad2(just)})
 
-LO: ${lo}
-LH: ${lh}
-Belaunde: ${bel}
-NA: ${na}
-SJL: ${sjl}
+ASISTENCIA EFECTIVA POR OBRA:
+${detalleObras.map(d => d.lineaTxt).join("\n")}
 
-Visitantes: ${visitas}
+Total en Van: ${totalEnVan}
+Visitantes: ${pad2(visitas)}
 Tratados entregados: ${tratados}
-Total evangelizados: ${evTotal}
 
-Evangelizados sede Central: ${evCentral}
-Evangelizados congregaciones: ${evCong}
+Total de evangelizados: ${evTotal}
+Evangelizados sede Central: ${pad2(evCentral)}
+Evangelizados congregaciones: ${pad2(evCong)}
 `.trim();
-
-  const pad2 = (n) => String(n).padStart(2, "0");
 
   body.innerHTML = `
     <div class="flex justify-between items-center border-b border-slate-200 pb-1">
       <p class="font-extrabold text-blue-950 uppercase">
-        Asistencia Campaña General:
+        Asistencia General:
       </p>
 
       <button
@@ -1051,21 +1312,32 @@ Evangelizados congregaciones: ${evCong}
     <div class="flex justify-between"><span>Matriculados</span><b>${pad2(matriculadosTotal)}</b></div>
     <div class="flex justify-between text-emerald-700 font-bold"><span>Presentes total</span><span>${pad2(presentes.length)}</span></div>
     <div class="flex justify-between text-red-700 font-bold"><span>Faltas</span><span>${pad2(faltasTotal)} (justificadas ${pad2(just)})</span></div>
-    <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
-      <div class="flex justify-between"><span>L O</span><b>${pad2(lo)}</b></div>
-      <div class="flex justify-between"><span>L H</span><b>${pad2(lh)}</b></div>
-      <div class="flex justify-between"><span>Belaunde</span><b>${pad2(bel)}</b></div>
-      <div class="flex justify-between"><span>N A</span><b>${pad2(na)}</b></div>
-      <div class="flex justify-between"><span>S J L</span><b>${pad2(sjl)}</b></div>
+    <div class="border-t border-slate-200 pt-1.5 space-y-1">
+      <p class="text-[11px] font-extrabold text-slate-700 uppercase">Asistencia efectiva por obra:</p>
+      ${detalleObras.map(d => {
+        const subDetalle = [`${d.propios} propios`];
+        if (d.deOtraObraSinVan > 0) subDetalle.push(`+ ${d.deOtraObraSinVan} de otra obra`);
+        if (d.obraCanon !== "Los Olivos" && d.enVanObra > 0) subDetalle.push(`Van: ${d.enVanObra}`);
+        return `
+          <div class="bg-slate-50/90 border border-slate-200/80 rounded px-2 py-1">
+            <div class="flex justify-between items-center">
+              <span class="font-semibold text-slate-800">${d.etiquetaObra}</span>
+              <b>${pad2(d.efectivos)}</b>
+            </div>
+            <p class="text-[10px] text-slate-500">${subDetalle.join(" • ")}</p>
+          </div>
+        `;
+      }).join("")}
     </div>
     <div class="border-t border-slate-200 pt-1.5 space-y-0.5">
+      <div class="flex justify-between text-indigo-800 font-bold"><span>Total en Van</span><span>${totalEnVan}</span></div>
       <div class="flex justify-between text-sky-700 font-semibold"><span>Visitantes</span><span>${pad2(visitas)}</span></div>
       <div class="flex justify-between font-bold text-orange-700"><span>Tratados entregados</span><span>${tratados}</span></div>
-      <div class="flex justify-between font-extrabold text-blue-950"><span>Total de evangelizados</span><span>${evTotal}</span></div>
     </div>
     <div class="border-t border-dashed border-slate-300 pt-1.5 space-y-0.5">
-      <div class="flex justify-between"><span>Evangelizados sede Central</span><b>${evCentral}</b></div>
-      <div class="flex justify-between"><span>Evangelizados congregaciones</span><b>${evCong}</b></div>
+      <div class="flex justify-between font-extrabold text-blue-950"><span>Total de evangelizados</span><span>${evTotal}</span></div>
+      <div class="flex justify-between"><span>Evangelizados sede Central</span><b>${pad2(evCentral)}</b></div>
+      <div class="flex justify-between"><span>Evangelizados congregaciones</span><b>${pad2(evCong)}</b></div>
     </div>
   `;
 }
@@ -1134,9 +1406,12 @@ function renderWidgetClases() {
   }
   body.innerHTML = listaCurso.map(m => {
     const fCurso = claveFecha(m.Fecha_Curso);
-    const detalle = [m.Motivo_Clases || "En curso de evangelismo", fCurso ? `Desde: ${fechaDMA(fCurso)}` : ""]
-      .filter(Boolean)
-      .join(" • ");
+    const sem = fCurso ? calcularSemanasCurso(fCurso, "") : 0;
+    const detalle = [
+      m.Motivo_Clases || "En curso de evangelismo",
+      fCurso ? `Desde: ${fechaDMA(fCurso)}` : "",
+      sem > 0 ? `${sem} sem.` : ""
+    ].filter(Boolean).join(" • ");
     return `
       <div class="bg-white p-2.5 rounded-lg border border-red-200 flex items-center justify-between gap-2 shadow-sm">
         <div>
@@ -1208,8 +1483,8 @@ function cargarFormularioFecha() {
 
   DB.matriculados.filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha)).forEach(m => {
     const found = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
-    const codGuardado = (found !== undefined && found.Codigo !== "" && found.Codigo !== null) ? Number(found.Codigo) : null;
-    const codigoNormalizado = codGuardado === 3 ? 1 : codGuardado;
+    const codigoNormalizado = found ? parsearCodigoAsistencia(found) : null;
+    const etiquetaSuspension = found && codigoNormalizado === null ? obtenerEtiquetaSuspension(found) : "";
     const esPresenteGuardado = codigoNormalizado === 1;
 
     const multaGuardada = (DB.multasPolo || []).some(mp =>
@@ -1218,7 +1493,7 @@ function cargarFormularioFecha() {
       String(mp.Estado_Pago || "Pendiente").trim() === "Pendiente"
     );
 
-    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
+    const sedeBase = obtenerObraEnFecha(m, fecha, found);
     const sedeGuardadaRaw = found ? String(found.Sede_Asistencia || "").trim() : "";
     const sedeGuardadaNorm = sedeGuardadaRaw ? (normalizarObraTexto(sedeGuardadaRaw) || sedeGuardadaRaw) : sedeBase;
     const vanGuardada = esPresenteGuardado && found
@@ -1227,6 +1502,7 @@ function cargarFormularioFecha() {
 
     formState[m.ID] = {
       codigo: codigoNormalizado,
+      suspension: etiquetaSuspension,
       sinPolo: multaGuardada,
       enVan: esPresenteGuardado ? vanGuardada : false,
       sedeAsistencia: esPresenteGuardado ? (OBRAS.includes(sedeGuardadaNorm) ? sedeGuardadaNorm : sedeBase) : sedeBase
@@ -1273,26 +1549,35 @@ function renderListaAsistencia() {
   const fecha = claveFecha(document.getElementById("reg-fecha").value);
   const bloqueadoMes = esMesCerrado(fecha);
   const obraFiltro = document.getElementById("reg-obra").value;
+  const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
+
   const lista = DB.matriculados.filter(m => {
     if (estaInactivoEnFecha(m, fecha)) return false;
-    return obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro;
+    const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+    return obraFiltro === "TODAS" || normalizarObraTexto(obraEnFecha) === obraFiltro;
   });
   const container = document.getElementById("lista-asistencia-body");
 
   container.innerHTML = lista.map(m => {
+    const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
     const bloqueadoHermano = estaBloqueadoEnFecha(m, fecha);
     const bloqueado = bloqueadoMes || bloqueadoHermano;
     const est = normalizarEstado(m.Estado);
     const fCursoTxt = claveFecha(m.Fecha_Curso) ? ` (desde ${fechaDMA(m.Fecha_Curso)})` : "";
-    const badgeCurso = est === "En Clases"
-      ? `<span class="ml-2 text-[10px] font-extrabold ${bloqueadoHermano ? "bg-red-100 text-red-800 border-red-300" : "bg-amber-100 text-amber-800 border-amber-300"} border px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
-      : (esCandidatoCurso(m)
-        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
-        : "");
+    const badgeCurso = bloqueadoHermano
+      ? (bloqueadoMes ? "" : `<span class="ml-2 text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-300 px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`)
+      : (est === "En Clases"
+        ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">En Curso${fCursoTxt}</span>`
+        : (esCandidatoCurso(m)
+          ? `<span class="ml-2 text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Candidato a curso</span>`
+          : ""));
 
-    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || OBRAS[0];
+    const sedeBase = obraEnFecha;
     const st = formState[m.ID] || {
       codigo: null,
+      suspension: "",
       sinPolo: false,
       enVan: false,
       sedeAsistencia: sedeBase
@@ -1311,18 +1596,22 @@ function renderListaAsistencia() {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 text-white">Justif.</span>`);
       } else if (st.codigo === 0) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
+      } else if (st.suspension) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`);
+      } else if (bloqueadoHermano) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300">En Curso</span>`);
       } else {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
       }
 
       if (st.sinPolo) {
-        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
       }
       if (esPresente && st.enVan) {
-        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
       }
       if (esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
-        partesBloqueo.push(`<span class="px-2 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
       }
 
       controlesHtml = partesBloqueo.join("");
@@ -1340,7 +1629,12 @@ function renderListaAsistencia() {
         </div>
       ` : "";
 
+      const badgeSuspEdicion = (!st.codigo && st.suspension)
+        ? `<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`
+        : "";
+
       controlesHtml = `
+        ${badgeSuspEdicion}
         ${[
           { c: 1, lbl: "Presente", cls: "bg-emerald-600 text-white" },
           { c: 2, lbl: "Justif.", cls: "bg-amber-500 text-white" },
@@ -1364,7 +1658,7 @@ function renderListaAsistencia() {
         <div class="min-w-[200px]">
           <span class="text-xs font-mono text-slate-400 mr-2">${m.ID}</span>
           <span class="text-sm font-semibold text-slate-800">${m.Nombres_Apellidos}</span>
-          <span class="ml-2 text-[11px] text-slate-500">(${m.Obra})</span>
+          <span class="ml-2 text-[11px] text-slate-500">(${obraEnFecha})</span>
           ${badgeCurso}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -1382,12 +1676,15 @@ function setCodigo(id, cod) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   const nuevoCod = (formState[id].codigo === cod) ? null : cod;
   formState[id].codigo = nuevoCod;
+  if (nuevoCod !== null) {
+    formState[id].suspension = "";
+  }
   if (nuevoCod !== 1) {
     formState[id].enVan = false;
     formState[id].sedeAsistencia = sedeBase;
@@ -1404,9 +1701,9 @@ function setSinPolo(id, checked) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   formState[id].sinPolo = Boolean(checked);
   renderListaAsistencia();
@@ -1419,9 +1716,9 @@ function setEnVan(id, checked) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   formState[id].enVan = formState[id].codigo === 1 ? Boolean(checked) : false;
   renderListaAsistencia();
@@ -1434,9 +1731,9 @@ function setSedeAsistencia(id, sedeElegida) {
     return;
   }
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
-  const sedeBase = hermano ? (normalizarObraTexto(hermano.Obra) || hermano.Obra || OBRAS[0]) : OBRAS[0];
+  const sedeBase = hermano ? obtenerObraEnFecha(hermano, fecha) : OBRAS[0];
   if (!formState[id]) {
-    formState[id] = { codigo: null, sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
+    formState[id] = { codigo: null, suspension: "", sinPolo: false, enVan: false, sedeAsistencia: sedeBase };
   }
   formState[id].sedeAsistencia = sedeElegida || sedeBase;
   renderListaAsistencia();
@@ -1449,11 +1746,24 @@ async function guardarSoloAsistencia() {
     return;
   }
   const obraFiltro = document.getElementById("reg-obra").value;
+  const existentes = DB.asistencia.filter(a => claveFecha(a.Fecha) === fecha);
 
   const activosFiltrados = DB.matriculados
-    .filter(m => !estaBloqueadoEnFecha(m, fecha) && !estaInactivoEnFecha(m, fecha) && (obraFiltro === "TODAS" || normalizarObraTexto(m.Obra) === obraFiltro));
+    .filter(m => {
+      if (estaBloqueadoEnFecha(m, fecha) || estaInactivoEnFecha(m, fecha)) return false;
+      const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+      const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+      return obraFiltro === "TODAS" || normalizarObraTexto(obraEnFecha) === obraFiltro;
+    });
 
-  const sinMarcar = activosFiltrados.filter(m => !formState[m.ID] || formState[m.ID].codigo === null || formState[m.ID].codigo === undefined);
+  const sinMarcar = activosFiltrados.filter(m => {
+    const st = formState[m.ID];
+    if (!st) return true;
+    const tieneCodigo = st.codigo !== null && st.codigo !== undefined;
+    const tieneSusp = Boolean(st.suspension);
+    return !tieneCodigo && !tieneSusp;
+  });
+
   if (sinMarcar.length > 0) {
     alert(`Todavía hay ${sinMarcar.length} hermano(s) sin marcar asistencia (por ejemplo: ${sinMarcar[0].Nombres_Apellidos}).`);
     return;
@@ -1464,23 +1774,26 @@ async function guardarSoloAsistencia() {
   btn.textContent = "Guardando...";
 
   const registros = activosFiltrados.map(m => {
+    const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+    const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
     const st = formState[m.ID] || {};
     const cod = st.codigo;
-    const sedeBase = normalizarObraTexto(m.Obra) || m.Obra || "";
+    const sedeBase = obraEnFecha;
     const esPresente = Number(cod) === 1;
     const sedeAsis = esPresente ? (st.sedeAsistencia || sedeBase) : sedeBase;
     const enVan = esPresente ? Boolean(st.enVan) : false;
     const obsPartes = [];
+    if (st.suspension) obsPartes.push(st.suspension);
     if (enVan) obsPartes.push("Van");
-    if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(m.Obra)) {
+    if (esPresente && sedeAsis && normalizarObraTexto(sedeAsis) !== normalizarObraTexto(obraEnFecha)) {
       obsPartes.push(`Sede: ${sedeAsis}`);
     }
 
     return {
       id_hermano: m.ID,
       nombre: m.Nombres_Apellidos,
-      obra: m.Obra,
-      codigo: cod,
+      obra: obraEnFecha,
+      codigo: cod !== null && cod !== undefined ? cod : "",
       observacion: obsPartes.join(" • "),
       sede_asistencia: sedeAsis,
       en_van: enVan
@@ -1489,13 +1802,17 @@ async function guardarSoloAsistencia() {
 
   const multas = activosFiltrados
     .filter(m => Boolean(formState[m.ID]?.sinPolo))
-    .map(m => ({
-      id_hermano: m.ID,
-      nombre: m.Nombres_Apellidos,
-      obra: m.Obra,
-      monto: 1,
-      observacion: "Sin polo el viernes"
-    }));
+    .map(m => {
+      const foundReg = existentes.find(e => String(e.ID_Hermano).trim() === String(m.ID).trim());
+      const obraEnFecha = obtenerObraEnFecha(m, fecha, foundReg);
+      return {
+        id_hermano: m.ID,
+        nombre: m.Nombres_Apellidos,
+        obra: obraEnFecha,
+        monto: 1,
+        observacion: "Sin polo el viernes"
+      };
+    });
 
   const resp = await enviarAccion({ action: "saveAsistencia", fecha, obraFiltro, registros });
   if (!resp || resp.status !== "error") {
@@ -1587,8 +1904,36 @@ async function toggleCuota(idHermano, periodo, pagado) {
 }
 
 /* =========================================================
-   9. MATRICULADOS, CANDIDATOS Y ESTADOS
+   9. MATRICULADOS (ACTIVOS / EN CURSO / INACTIVOS), CANDIDATOS Y ESTADOS
    ========================================================= */
+function cambiarSubtabMatriculados(subtab) {
+  subtabMatriculadosActual = subtab;
+  const mapa = [
+    { key: "activos", id: "subtab-mat-activos", activeCls: "bg-emerald-800 text-white shadow-sm", idleCls: "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800" },
+    { key: "curso", id: "subtab-mat-curso", activeCls: "bg-red-700 text-white shadow-sm", idleCls: "bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-800" },
+    { key: "inactivos", id: "subtab-mat-inactivos", activeCls: "bg-slate-800 text-white shadow-sm", idleCls: "bg-slate-100 text-slate-700 hover:bg-slate-200" }
+  ];
+
+  mapa.forEach(item => {
+    const btn = document.getElementById(item.id);
+    if (!btn) return;
+    btn.className = `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${item.key === subtab ? item.activeCls : item.idleCls}`;
+  });
+
+  const descEl = document.getElementById("subtab-mat-descripcion");
+  if (descEl) {
+    if (subtab === "activos") {
+      descEl.textContent = "Matriculados activos y sus faltas acumuladas en el mes.";
+    } else if (subtab === "curso") {
+      descEl.textContent = "Hermanos actualmente en curso y registro histórico de inicio/fin de curso.";
+    } else {
+      descEl.textContent = "Hermanos inactivos e historial de fechas de inactividad.";
+    }
+  }
+
+  renderMatriculados();
+}
+
 async function cambiarEstadoCursoHermano(idHermano, opcion) {
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(idHermano).trim());
   if (!hermano) return;
@@ -1619,6 +1964,7 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
+  renderDashboard();
 
   await enviarAccion({
     action: "setEstadoHermano",
@@ -1626,12 +1972,14 @@ async function cambiarEstadoCursoHermano(idHermano, opcion) {
     estado: nuevoEstado,
     motivo: motivo,
     fecha_curso: fechaCurso,
-    fecha_cambio: fechaRef
+    fecha_cambio: fechaRef,
+    fecha_fin: fechaRef
   });
 }
 
 async function aprobarHermano(id) {
   if (!confirm("¿Confirmas que este hermano aprobó las clases de evangelismo y vuelve a la campaña?")) return;
+  const fechaRef = claveFecha(document.getElementById("reg-fecha")?.value) || fechaLocalIso(new Date());
   const hermano = DB.matriculados.find(m => String(m.ID).trim() === String(id).trim());
   if (hermano) {
     hermano.Estado = "Activo";
@@ -1644,7 +1992,8 @@ async function aprobarHermano(id) {
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
-  await enviarAccion({ action: "aprobarHermano", id_hermano: id });
+  renderDashboard();
+  await enviarAccion({ action: "aprobarHermano", id_hermano: id, fecha_fin: fechaRef });
 }
 
 function obtenerMotivoHermano(m, inj, just) {
@@ -1663,8 +2012,141 @@ function obtenerMotivoHermano(m, inj, just) {
 
 function renderMatriculados() {
   const fechaConsulta = claveFecha(document.getElementById("reg-fecha")?.value);
+  const thead = document.getElementById("matriculados-thead");
   const tbody = document.getElementById("matriculados-tbody");
-  tbody.innerHTML = DB.matriculados.map(m => {
+  if (!thead || !tbody) return;
+
+  const listaActivos = DB.matriculados.filter(m => normalizarEstado(m.Estado) !== "Inactivo" && normalizarEstado(m.Estado) !== "En Clases");
+  const listaCursoActivos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "En Clases");
+  const listaInactivosActivos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Inactivo");
+
+  const cAct = document.getElementById("count-subtab-activos");
+  const cCur = document.getElementById("count-subtab-curso");
+  const cIna = document.getElementById("count-subtab-inactivos");
+  if (cAct) cAct.textContent = listaActivos.length;
+  if (cCur) cCur.textContent = listaCursoActivos.length;
+  if (cIna) cIna.textContent = listaInactivosActivos.length;
+
+  if (subtabMatriculadosActual === "curso") {
+    thead.innerHTML = `
+      <th class="px-4 py-3">ID</th>
+      <th class="px-4 py-3">Nombres y Apellidos</th>
+      <th class="px-4 py-3">Obra</th>
+      <th class="px-4 py-3">Fecha Inicio</th>
+      <th class="px-4 py-3">Fecha Fin / Semanas</th>
+      <th class="px-4 py-3">Resultado / Estado</th>
+      <th class="px-4 py-3">Acción</th>
+    `;
+
+    const registrosCurso = (DB.historialCurso && DB.historialCurso.length > 0)
+      ? DB.historialCurso.slice().reverse()
+      : listaCursoActivos.map(m => ({
+          ID_Hermano: m.ID,
+          Nombres_Apellidos: m.Nombres_Apellidos,
+          Obra: m.Obra,
+          Fecha_Inicio: claveFecha(m.Fecha_Curso),
+          Fecha_Fin: "",
+          Resultado: "En curso",
+          Observacion: m.Motivo_Clases || ""
+        }));
+
+    if (registrosCurso.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No hay registros en el historial de curso.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = registrosCurso.map(c => {
+      const sem = calcularSemanasCurso(c.Fecha_Inicio, c.Fecha_Fin);
+      const resTxt = c.Resultado || "En curso";
+      const esEnCurso = resTxt.toLowerCase() === "en curso";
+      const badgeCls = esEnCurso
+        ? "bg-red-100 text-red-800"
+        : (resTxt.toLowerCase().includes("aprob") ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700");
+
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-mono text-slate-500">${c.ID_Hermano}</td>
+          <td class="px-4 py-2.5 font-semibold">${c.Nombres_Apellidos}</td>
+          <td class="px-4 py-2.5">${c.Obra}</td>
+          <td class="px-4 py-2.5">${c.Fecha_Inicio ? fechaDMA(c.Fecha_Inicio) : "—"}</td>
+          <td class="px-4 py-2.5">${c.Fecha_Fin ? fechaDMA(c.Fecha_Fin) : "En curso"} ${sem > 0 ? `<span class="text-slate-500">(${sem} sem.)</span>` : ""}</td>
+          <td class="px-4 py-2.5">
+            <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${badgeCls}">${resTxt}</span>
+          </td>
+          <td class="px-4 py-2.5">
+            ${esEnCurso ? `
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="aprobarHermano('${c.ID_Hermano}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded">Aprobar</button>
+                <button type="button" onclick="cambiarEstadoCursoHermano('${c.ID_Hermano}', 'INACTIVO')" class="bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">Pasar a Inactivo</button>
+              </div>
+            ` : `<span class="text-slate-400 text-[11px]">${c.Observacion || "Cerrado"}</span>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+    return;
+  }
+
+  if (subtabMatriculadosActual === "inactivos") {
+    thead.innerHTML = `
+      <th class="px-4 py-3">ID</th>
+      <th class="px-4 py-3">Nombres y Apellidos</th>
+      <th class="px-4 py-3">Obra</th>
+      <th class="px-4 py-3">Fecha Inicio</th>
+      <th class="px-4 py-3">Fecha Fin</th>
+      <th class="px-4 py-3">Motivo</th>
+      <th class="px-4 py-3">Acción</th>
+    `;
+
+    const tramosInactivos = (DB.historialInactividad && DB.historialInactividad.length > 0)
+      ? DB.historialInactividad.slice().reverse()
+      : listaInactivosActivos.map(m => ({
+          ID_Hermano: m.ID,
+          Nombres_Apellidos: m.Nombres_Apellidos,
+          Obra: m.Obra,
+          Fecha_Inicio: claveFecha(m.Fecha_Cambio_Estado),
+          Fecha_Fin: "",
+          Motivo: m.Motivo_Clases || "Inactivo"
+        }));
+
+    if (tramosInactivos.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No hay registros en el historial de inactividad.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = tramosInactivos.map(h => {
+      const sigueInactivo = !h.Fecha_Fin && listaInactivosActivos.some(m => String(m.ID).trim() === String(h.ID_Hermano).trim());
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-mono text-slate-500">${h.ID_Hermano}</td>
+          <td class="px-4 py-2.5 font-semibold">${h.Nombres_Apellidos}</td>
+          <td class="px-4 py-2.5">${h.Obra}</td>
+          <td class="px-4 py-2.5">${h.Fecha_Inicio ? fechaDMA(h.Fecha_Inicio) : "—"}</td>
+          <td class="px-4 py-2.5">${h.Fecha_Fin ? fechaDMA(h.Fecha_Fin) : (sigueInactivo ? "Vigente" : "—")}</td>
+          <td class="px-4 py-2.5 text-slate-600">${h.Motivo || "Inactivo"}</td>
+          <td class="px-4 py-2.5">
+            ${sigueInactivo ? `
+              <button type="button" onclick="cambiarEstadoCursoHermano('${h.ID_Hermano}', 'ACTIVO')" class="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold px-2.5 py-1 rounded">
+                Reactivar
+              </button>
+            ` : `<span class="text-slate-400 text-[11px]">—</span>`}
+          </td>
+        </tr>
+      `;
+    }).join("");
+    return;
+  }
+
+  thead.innerHTML = `
+    <th class="px-4 py-3">ID</th>
+    <th class="px-4 py-3">Nombres y Apellidos</th>
+    <th class="px-4 py-3">Obra</th>
+    <th class="px-4 py-3">Estado / En Curso</th>
+    <th class="px-4 py-3">Faltas Mes Actual (Injust / Just)</th>
+    <th class="px-4 py-3">Motivo</th>
+  `;
+
+  tbody.innerHTML = listaActivos.map(m => {
     const est = normalizarEstado(m.Estado);
     const inj = Number(m.Injustificadas_Mes_Actual) || 0;
     const just = Number(m.Justificadas_Mes_Actual) || 0;
@@ -1679,28 +2161,23 @@ function renderMatriculados() {
 
     const etiquetaEst = (est === "Activo" && esCandidatoCurso(m)) ? "Candidato" : est;
 
-    let faltasHtml;
-    if (est === "Inactivo") {
-      faltasHtml = `<span class="text-slate-400 italic">No aplica (Inactivo)</span>`;
-    } else {
-      const clsInj = inj === 0
-        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-        : inj === 1
-          ? "bg-amber-100 text-amber-800 border-amber-300"
-          : "bg-red-100 text-red-800 border-red-300";
+    const clsInj = inj === 0
+      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+      : inj === 1
+        ? "bg-amber-100 text-amber-800 border-amber-300"
+        : "bg-red-100 text-red-800 border-red-300";
 
-      const clsJust = just === 0
-        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-        : (just === 1 || just === 2)
-          ? "bg-amber-100 text-amber-800 border-amber-300"
-          : "bg-red-100 text-red-800 border-red-300";
+    const clsJust = just === 0
+      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+      : (just === 1 || just === 2)
+        ? "bg-amber-100 text-amber-800 border-amber-300"
+        : "bg-red-100 text-red-800 border-red-300";
 
-      faltasHtml = `
-        <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsInj}">Injust: ${inj}</span>
-        <span class="mx-1 text-slate-400">|</span>
-        <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsJust}">Just: ${just}</span>
-      `;
-    }
+    const faltasHtml = `
+      <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsInj}">Injust: ${inj}</span>
+      <span class="mx-1 text-slate-400">|</span>
+      <span class="inline-block px-2 py-0.5 rounded border font-bold ${clsJust}">Just: ${just}</span>
+    `;
 
     const fCurso = claveFecha(m.Fecha_Curso);
     const extraCurso = (est === "En Clases" && fCurso)
@@ -1902,13 +2379,15 @@ async function decidirCandidatoSiCurso(idHermano) {
   renderMatriculados();
   renderCandidatos();
   renderListaAsistencia();
+  renderDashboard();
 
   await enviarAccion({
     action: "setEstadoHermano",
     id_hermano: idHermano,
     estado: "En Clases",
     motivo,
-    fecha_curso: fechaCurso
+    fecha_curso: fechaCurso,
+    fecha_inicio: fechaCurso
   });
 }
 
