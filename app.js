@@ -29,6 +29,7 @@ let pickersCandidatos = {};
 let panelAbiertoActual = null;
 let subtabMatriculadosActual = "activos";
 window.resumenCopiar = "";
+const vanSvgImageCache = {};
 
 function getUrlActiva() {
   return URL_SCRIPT_FIJA;
@@ -135,6 +136,12 @@ function fechaDMA(val) {
   const iso = claveFecha(val);
   const p = iso.split("-");
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(val || "");
+}
+
+function fechaSlashDMA(val) {
+  const iso = claveFecha(val);
+  const p = iso.split("-");
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(val || "");
 }
 
 function calcularSemanasCurso(fechaInicioIso, fechaFinIso) {
@@ -646,7 +653,7 @@ function enviarAccion(payload) {
     };
 
     const intentarJsonpAccion = () => {
-      const cbName = "adalpeSaveCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+      const cbName = "adalpeSaveCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
       const script = document.createElement("script");
       const cleanup = () => {
         try { delete window[cbName]; } catch (e) {}
@@ -970,6 +977,58 @@ function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
   };
 }
 
+function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
+  const eventos = [];
+
+  asisActivos.forEach(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1) return;
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    if (obraFiltro && obraFiltro !== "TODAS" && sedeEf !== obraFiltro) return;
+
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const usaVan = esRegistroPresenteEnVan(r);
+    const fIso = claveFecha(r.Fecha) || "";
+
+    if (usaVan) {
+      eventos.push({
+        fecha: fIso,
+        etiqueta: "Van Misionera",
+        cant: 1
+      });
+    } else if (origen && sedeEf && origen !== sedeEf) {
+      eventos.push({
+        fecha: fIso,
+        etiqueta: origen,
+        cant: 1
+      });
+    }
+  });
+
+  const agrupado = new Map();
+  eventos.forEach(ev => {
+    const key = `${ev.fecha}__${ev.etiqueta}`;
+    const prev = agrupado.get(key) || {
+      fecha: ev.fecha,
+      etiqueta: ev.etiqueta,
+      cant: 0
+    };
+    prev.cant += ev.cant;
+    agrupado.set(key, prev);
+  });
+
+  return Array.from(agrupado.values())
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.etiqueta.localeCompare(b.etiqueta))
+    .map(item => {
+      const fTxt = item.fecha ? ` (${fechaSlashDMA(item.fecha)})` : "";
+      return {
+        cant: item.cant,
+        etiqueta: item.etiqueta,
+        fechaTxt: fTxt,
+        texto: `+ ${item.cant} ${item.etiqueta}${fTxt}`
+      };
+    });
+}
+
 function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -985,31 +1044,42 @@ function renderizarEtiquetaVanMisionera(elId, tieneVan, varianteColor = "blue") 
   el.className = cls;
 }
 
+function obtenerImagenVanSvg(colorHex) {
+  const key = String(colorHex || "#2563eb").trim();
+  if (vanSvgImageCache[key]) return vanSvgImageCache[key];
+
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" viewBox="0 0 24 16">
+      <path d="M2.5 3.5h12.2c1.1 0 2.1.5 2.8 1.4l2.7 3.3c.5.6.8 1.3.8 2.1v1.7c0 .8-.7 1.5-1.5 1.5h-.9a2.6 2.6 0 0 0-5.2 0H9.6a2.6 2.6 0 0 0-5.2 0H3c-.8 0-1.5-.7-1.5-1.5V5c0-.8.7-1.5 1.5-1.5z" fill="${key}" stroke="#ffffff" stroke-width="1"/>
+      <rect x="3.5" y="5.2" width="3.4" height="2.7" rx="0.6" fill="#ffffff"/>
+      <rect x="7.8" y="5.2" width="3.4" height="2.7" rx="0.6" fill="#ffffff"/>
+      <path d="M12.2 5.2h2.3l2.2 2.7h-4.5z" fill="#ffffff"/>
+      <circle cx="7" cy="13.2" r="2.1" fill="#1e293b" stroke="#ffffff" stroke-width="0.9"/>
+      <circle cx="7" cy="13.2" r="0.7" fill="#ffffff"/>
+      <circle cx="16" cy="13.2" r="2.1" fill="#1e293b" stroke="#ffffff" stroke-width="0.9"/>
+      <circle cx="16" cy="13.2" r="0.7" fill="#ffffff"/>
+    </svg>
+  `.trim();
+
+  const img = new Image();
+  img.onload = () => {
+    try {
+      if (chartVarEvang) chartVarEvang.draw();
+      if (chartVarTratados) chartVarTratados.draw();
+    } catch (e) {}
+  };
+  img.src = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  vanSvgImageCache[key] = img;
+  return img;
+}
+
 function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.fillStyle = colorHex;
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 0.8;
-
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(-6, -3.5, 12, 5.5, 1.5);
-  } else {
-    ctx.rect(-6, -3.5, 12, 5.5);
+  const img = obtenerImagenVanSvg(colorHex);
+  const w = 22;
+  const h = 15;
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
   }
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(1.5, -2.5, 3, 2);
-
-  ctx.fillStyle = colorHex;
-  ctx.beginPath();
-  ctx.arc(-3.2, 2.5, 1.4, 0, Math.PI * 2);
-  ctx.arc(3.2, 2.5, 1.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
 }
 
 function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr) {
@@ -1228,7 +1298,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
           ctx.fillText(String(val), pt.x, pt.y - 6);
 
           if (safeVanFlag[idx]) {
-            dibujarMiniVanEnCanvas(ctx, pt.x, pt.y - 23, colorHex);
+            dibujarMiniVanEnCanvas(ctx, pt.x, pt.y - 25, colorHex);
           }
         });
       }
@@ -1281,7 +1351,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: hayAlgunaVan ? 24 : 16, right: 10, left: 4 }
+        padding: { top: hayAlgunaVan ? 26 : 16, right: 10, left: 4 }
       },
       scales: {
         y: {
@@ -1709,17 +1779,8 @@ function renderDashboard() {
         apoyoBadgeEl.className = "hidden";
       }
     } else if (esModoMesObraEspecifica) {
-      const partesObraMes = [];
-      if (desgloseKpi.enVan > 0) partesObraMes.push(`+ ${desgloseKpi.enVan} Van Misionera`);
-      if (desgloseKpi.otraCongregacion > 0) partesObraMes.push(`+ ${desgloseKpi.otraCongregacion} congregación`);
-
-      if (partesObraMes.length > 0) {
-        apoyoBadgeEl.textContent = partesObraMes.join(" | ");
-        apoyoBadgeEl.className = "text-xs sm:text-sm font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg whitespace-nowrap";
-      } else {
-        apoyoBadgeEl.textContent = "";
-        apoyoBadgeEl.className = "hidden";
-      }
+      apoyoBadgeEl.textContent = "";
+      apoyoBadgeEl.className = "hidden";
     } else {
       const partesApoyoTarjeta = [];
       if (desgloseKpi.enVan > 0) partesApoyoTarjeta.push(`+ ${desgloseKpi.enVan} Van Misionera`);
@@ -1852,37 +1913,104 @@ function renderDashboard() {
     (fecha !== "TODAS" && obra === "TODAS") ||
     (fecha === "TODAS" && obra !== "TODAS");
 
-  const numeradorT1 = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
-
   const sumaHabilitadosPeriodo = serieHabilitados.reduce((acc, v) => acc + (Number(v) || 0), 0);
   const habSemanaActual = (idxObjetivo >= 0 && serieHabilitados[idxObjetivo] !== undefined)
     ? (Number(serieHabilitados[idxObjetivo]) || 0)
     : activos;
 
+  const numeradorT1 = esModoMesObraEspecifica
+    ? presEfectivos
+    : (totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos);
+
   const denominadorBase = (fecha !== "TODAS")
     ? (habSemanaActual || activos || numeradorT1)
     : (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : (activos || numeradorT1));
 
-  const denominadorT1 = Math.max(numeradorT1, denominadorBase);
+  const denominadorT1 = esModoMesObraEspecifica
+    ? (denominadorBase > 0 ? denominadorBase : Math.max(presEfectivos, totalReg))
+    : Math.max(numeradorT1, denominadorBase);
+
   const pctDiagramaT1 = denominadorT1 > 0
     ? Math.round((numeradorT1 / denominadorT1) * 100)
     : pct;
 
-  const cajaFraccionT1 = document.getElementById("kpi-resumen-fraccion-t1");
-  const numT1El = document.getElementById("kpi-t1-num");
-  const denT1El = document.getElementById("kpi-t1-den");
-  const pctDiagT1El = document.getElementById("kpi-t1-pct-diagrama");
+  const t1StdEl = document.getElementById("t1-layout-standard");
+  const t1FootStdEl = document.getElementById("t1-footer-standard");
+  const t1ObraMesEl = document.getElementById("t1-layout-obra-mes");
 
-  if (cajaFraccionT1 && numT1El && denT1El && pctDiagT1El) {
-    if (aplicaDiagramaFraccionT1) {
-      numT1El.textContent = numeradorT1;
-      denT1El.textContent = denominadorT1;
-      pctDiagT1El.textContent = `${pctDiagramaT1}%`;
-      cajaFraccionT1.classList.remove("hidden");
-      cajaFraccionT1.classList.add("flex");
-    } else {
-      cajaFraccionT1.classList.add("hidden");
-      cajaFraccionT1.classList.remove("flex");
+  if (esModoMesObraEspecifica && t1StdEl && t1FootStdEl && t1ObraMesEl) {
+    t1StdEl.classList.add("hidden");
+    t1FootStdEl.classList.add("hidden");
+    t1ObraMesEl.classList.remove("hidden");
+    t1ObraMesEl.classList.add("flex");
+
+    document.getElementById("kpi-presentes-om").textContent = presEfectivos;
+
+    const flechaStd = document.getElementById("flecha-asistencia");
+    const flechaOm = document.getElementById("flecha-asistencia-om");
+    if (flechaStd && flechaOm) {
+      flechaOm.textContent = flechaStd.textContent;
+      flechaOm.className = flechaStd.className;
+    }
+
+    const pctClamped = Math.max(0, Math.min(100, pctDiagramaT1));
+    const ringEl = document.getElementById("kpi-ring-om");
+    if (ringEl) {
+      const circunferencia = 2 * Math.PI * 34;
+      const offset = circunferencia * (1 - pctClamped / 100);
+      ringEl.setAttribute("stroke-dasharray", circunferencia.toFixed(2));
+      ringEl.setAttribute("stroke-dashoffset", offset.toFixed(2));
+    }
+
+    document.getElementById("kpi-pct-om").textContent = `${pctDiagramaT1}%`;
+    document.getElementById("kpi-frac-om").textContent = `${numeradorT1}/${denominadorT1}`;
+    document.getElementById("kpi-just-om").textContent = just;
+    document.getElementById("kpi-injust-om").textContent = inj;
+    document.getElementById("kpi-visitas-om").textContent = vis;
+
+    const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap);
+    const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
+    if (apoyoOmWrap) {
+      if (detallesObraMes.length > 0) {
+        apoyoOmWrap.innerHTML = detallesObraMes.map(item => `
+          <div class="whitespace-nowrap">
+            <span class="font-extrabold text-emerald-700">+ ${item.cant}</span>
+            <span class="font-bold text-slate-900 ml-1">${item.etiqueta}</span>
+            ${item.fechaTxt ? `<span class="font-medium text-slate-600">${item.fechaTxt}</span>` : ""}
+          </div>
+        `).join("");
+        apoyoOmWrap.classList.remove("hidden");
+        apoyoOmWrap.classList.add("flex");
+      } else {
+        apoyoOmWrap.innerHTML = "";
+        apoyoOmWrap.classList.add("hidden");
+        apoyoOmWrap.classList.remove("flex");
+      }
+    }
+  } else {
+    if (t1ObraMesEl) {
+      t1ObraMesEl.classList.add("hidden");
+      t1ObraMesEl.classList.remove("flex");
+    }
+    if (t1StdEl) t1StdEl.classList.remove("hidden");
+    if (t1FootStdEl) t1FootStdEl.classList.remove("hidden");
+
+    const cajaFraccionT1 = document.getElementById("kpi-resumen-fraccion-t1");
+    const numT1El = document.getElementById("kpi-t1-num");
+    const denT1El = document.getElementById("kpi-t1-den");
+    const pctDiagT1El = document.getElementById("kpi-t1-pct-diagrama");
+
+    if (cajaFraccionT1 && numT1El && denT1El && pctDiagT1El) {
+      if (aplicaDiagramaFraccionT1) {
+        numT1El.textContent = numeradorT1;
+        denT1El.textContent = denominadorT1;
+        pctDiagT1El.textContent = `${pctDiagramaT1}%`;
+        cajaFraccionT1.classList.remove("hidden");
+        cajaFraccionT1.classList.add("flex");
+      } else {
+        cajaFraccionT1.classList.add("hidden");
+        cajaFraccionT1.classList.remove("flex");
+      }
     }
   }
 
@@ -1940,9 +2068,12 @@ function renderDashboard() {
       ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
       : (activos || totalReg));
 
-  const pctBullet = habBullet > 0
-    ? Math.round((presBullet / habBullet) * 100)
-    : pct;
+  const sumaPresPeriodo = seriePres.reduce((acc, v) => acc + (Number(v) || 0), 0);
+  const pctBullet = esVistaPuntual
+    ? (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct)
+    : (sumaHabilitadosPeriodo > 0
+      ? Math.round((sumaPresPeriodo / sumaHabilitadosPeriodo) * 100)
+      : (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct));
 
   const detalleBullet = esVistaPuntual
     ? `${presBullet} de ${habBullet} habilitados`
