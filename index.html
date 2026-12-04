@@ -630,12 +630,18 @@
       background: #ffffff;
       border-radius: 16px;
       box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
-      width: min(96vw, 1280px);
-      height: min(88vh, 780px);
+      width: min(94vw, 1240px);
+      height: min(72vh, 560px);
+      max-height: 76vh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       transition: transform 0.22s ease;
+    }
+    @media (min-width: 768px) {
+      #grafico-popup-body {
+        font-size: 13px;
+      }
     }
     @media (max-width: 767px) and (orientation: portrait) {
       #grafico-popup-card.auto-landscape-mobile {
@@ -673,6 +679,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
