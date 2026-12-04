@@ -977,7 +977,91 @@ function construirResumenMensualTotalAdalpe(asisActivos, matMap) {
   };
 }
 
-function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
+function extraerDestinoVanEnRegistro(reg) {
+  if (!reg) return "";
+  const sedeRaw = String(reg.Sede_Asistencia || reg.sede_asistencia || "").trim();
+  const sedeNorm = sedeRaw ? (normalizarObraTexto(sedeRaw) || sedeRaw) : "";
+  const origenReg = normalizarObraTexto(reg.Obra) || String(reg.Obra || "").trim();
+  if (sedeNorm && sedeNorm !== origenReg) return sedeNorm;
+
+  const obsTxt = extraerTextoObservacion(reg);
+  if (obsTxt) {
+    const matchObs = obsTxt.match(/(?:van\s*(?:a|en|hacia|para)?|destino|sede)[:\s\-]+([a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+)/i);
+    if (matchObs && matchObs[1]) {
+      const destNorm = normalizarObraTexto(matchObs[1].split("•")[0].trim());
+      if (destNorm && destNorm !== origenReg) return destNorm;
+    }
+  }
+  return "";
+}
+
+function calcularBaseYVanObraEnFecha(fechaIso, obraNombre, matMap) {
+  const fIso = claveFecha(fechaIso);
+  const regsFecha = (DB.asistencia || []).filter(r => claveFecha(r.Fecha) === fIso);
+
+  const idsRegistrados = new Set(regsFecha.map(r => String(r.ID_Hermano || r.ID || "").trim()).filter(Boolean));
+  const idsYaContados = new Set();
+
+  let presentesPropios = 0;
+  let faltasPropias = 0;
+
+  const vanSalidasPorDestino = new Map();
+
+  regsFecha.forEach(r => {
+    const idH = String(r.ID_Hermano || r.ID || "").trim();
+    if (!idH) return;
+    if (estaInactivoEnFecha(idH, fIso) || estaBloqueadoEnFecha(idH, fIso)) return;
+
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    if (origen !== obraNombre) return;
+
+    idsYaContados.add(idH);
+
+    const cod = parsearCodigoAsistencia(r);
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    const usaVan = esRegistroPresenteEnVan(r);
+    const salioDeSuObra = Boolean(sedeEf && sedeEf !== obraNombre);
+
+    if (cod === 1) {
+      if (usaVan || salioDeSuObra) {
+        if (usaVan) {
+          const destino = extraerDestinoVanEnRegistro(r) || (salioDeSuObra ? sedeEf : "");
+          const keyDest = `${destino}__${fIso}`;
+          const prev = vanSalidasPorDestino.get(keyDest) || { destino, fecha: fIso, cant: 0 };
+          prev.cant += 1;
+          vanSalidasPorDestino.set(keyDest, prev);
+        }
+      } else {
+        presentesPropios += 1;
+      }
+    } else if (cod === 0 || cod === 2) {
+      faltasPropias += 1;
+    }
+  });
+
+  if (regsFecha.length > 0) {
+    (DB.matriculados || []).forEach(m => {
+      const idH = String(m.ID || m.ID_Hermano || "").trim();
+      if (!idH || idsYaContados.has(idH) || idsRegistrados.has(idH)) return;
+      if (estaInactivoEnFecha(m, fIso) || estaBloqueadoEnFecha(m, fIso)) return;
+      const origenMat = normalizarObraTexto(m.Obra) || String(m.Obra || "").trim();
+      if (origenMat === obraNombre) {
+        faltasPropias += 1;
+      }
+    });
+  }
+
+  const baseObraFecha = presentesPropios + faltasPropias;
+  return {
+    fecha: fIso,
+    presentesPropios,
+    faltasPropias,
+    baseObraFecha,
+    vanSalidas: Array.from(vanSalidasPorDestino.values())
+  };
+}
+
+function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap, fechasPeriodo) {
   const eventos = [];
 
   asisActivos.forEach(r => {
@@ -989,14 +1073,9 @@ function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
     const usaVan = esRegistroPresenteEnVan(r);
     const fIso = claveFecha(r.Fecha) || "";
 
-    if (usaVan) {
+    if (!usaVan && origen && sedeEf && origen !== sedeEf) {
       eventos.push({
-        fecha: fIso,
-        etiqueta: "Van Misionera",
-        cant: 1
-      });
-    } else if (origen && sedeEf && origen !== sedeEf) {
-      eventos.push({
+        tipo: "positivo",
         fecha: fIso,
         etiqueta: origen,
         cant: 1
@@ -1004,11 +1083,31 @@ function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
     }
   });
 
+  const fechasTarget = Array.isArray(fechasPeriodo) && fechasPeriodo.length > 0
+    ? fechasPeriodo
+    : [...new Set(asisActivos.map(r => claveFecha(r.Fecha)).filter(Boolean))];
+
+  fechasTarget.forEach(fIso => {
+    const calc = calcularBaseYVanObraEnFecha(fIso, obraFiltro, matMap);
+    calc.vanSalidas.forEach(v => {
+      eventos.push({
+        tipo: "van_negativo",
+        fecha: v.fecha,
+        etiqueta: v.destino ? `Van Misionera en ${v.destino}` : "Van Misionera",
+        cant: v.cant
+      });
+    });
+  });
+
   const agrupado = new Map();
   eventos.forEach(ev => {
-    const key = `${ev.fecha}__${ev.etiqueta}`;
+    const incluirFecha = ev.tipo === "positivo";
+    const key = incluirFecha
+      ? `${ev.tipo}__${ev.fecha}__${ev.etiqueta}`
+      : `${ev.tipo}__${ev.etiqueta}`;
     const prev = agrupado.get(key) || {
-      fecha: ev.fecha,
+      tipo: ev.tipo,
+      fecha: incluirFecha ? ev.fecha : "",
       etiqueta: ev.etiqueta,
       cant: 0
     };
@@ -1017,10 +1116,25 @@ function construirDetalleApoyoObraEnMes(asisActivos, obraFiltro, matMap) {
   });
 
   return Array.from(agrupado.values())
-    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.etiqueta.localeCompare(b.etiqueta))
+    .sort((a, b) => {
+      if (a.tipo !== b.tipo) return a.tipo === "van_negativo" ? -1 : 1;
+      return a.fecha.localeCompare(b.fecha) || a.etiqueta.localeCompare(b.etiqueta);
+    })
     .map(item => {
       const fTxt = item.fecha ? ` (${fechaSlashDMA(item.fecha)})` : "";
+      if (item.tipo === "van_negativo") {
+        return {
+          tipo: item.tipo,
+          signo: "-",
+          cant: item.cant,
+          etiqueta: item.etiqueta,
+          fechaTxt: fTxt,
+          texto: `- ${item.cant} ${item.etiqueta}${fTxt}`
+        };
+      }
       return {
+        tipo: item.tipo,
+        signo: "+",
         cant: item.cant,
         etiqueta: item.etiqueta,
         fechaTxt: fTxt,
@@ -1400,10 +1514,11 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   const canvasEl = document.getElementById(canvasId);
   if (!canvasEl) return null;
 
-  const actual = Math.max(0, Number(presentesVal) || 0);
-  const referencia = Math.max(actual, Number(habilitadosVal) || 0, 1);
+  const actualReal = Math.max(0, Number(presentesVal) || 0);
+  const referencia = Math.max(actualReal, Number(habilitadosVal) || 0, 1);
   const pct = Math.max(0, Math.min(100, Number(pctCumplimiento) || 0));
-  const subInfo = detalleResumen || `${actual} de ${referencia} habilitados`;
+  const valorEscalaPct = Number((referencia * (pct / 100)).toFixed(2));
+  const subInfo = detalleResumen || `${actualReal} de ${referencia} habilitados`;
 
   const colorBarra = pct >= 80 ? "#059669" : (pct >= 60 ? "#0284c7" : "#d97706");
 
@@ -1502,7 +1617,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       datasets: [
         {
           label: "Presentes efectivos",
-          data: [actual],
+          data: [valorEscalaPct],
           backgroundColor: colorBarra,
           borderRadius: 5,
           barThickness: 22
@@ -1538,7 +1653,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
             padding: 10,
             font: { size: 10, weight: "600" },
             generateLabels: () => [
-              { text: `Presentes (${actual})`, fillStyle: colorBarra, strokeStyle: "transparent" },
+              { text: `Presentes (${actualReal})`, fillStyle: colorBarra, strokeStyle: "transparent" },
               { text: "Umbral 60%", fillStyle: "#d97706", strokeStyle: "transparent" },
               { text: "Umbral 80%", fillStyle: "#059669", strokeStyle: "transparent" },
               { text: `Habilitados (${referencia})`, fillStyle: "#1e3a8a", strokeStyle: "transparent" }
@@ -1549,7 +1664,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
           backgroundColor: "#0f172a",
           padding: 10,
           callbacks: {
-            label: () => `Asistencia efectiva: ${actual} de ${referencia} habilitados (${pct}%)`
+            label: () => `Asistencia efectiva: ${pct}% (${subInfo})`
           }
         }
       }
@@ -1739,7 +1854,7 @@ function renderDashboard() {
   const fechasKpi = [...new Set([
     ...asisKpi.map(r => claveFecha(r.Fecha)),
     ...evangKpi.map(r => claveFecha(r.Fecha))
-  ].filter(Boolean))];
+  ].filter(Boolean))].sort();
 
   const vis = fechasKpi.reduce((acc, fIso) => acc + obtenerVisitasPorObraYFecha(fIso, obra), 0);
 
@@ -1918,8 +2033,15 @@ function renderDashboard() {
     ? (Number(serieHabilitados[idxObjetivo]) || 0)
     : activos;
 
+  const detallesFechasObraMes = esModoMesObraEspecifica
+    ? fechasKpi.map(fIso => calcularBaseYVanObraEnFecha(fIso, obra, matMap))
+    : [];
+
+  const sumaBaseObraMes = detallesFechasObraMes.reduce((acc, d) => acc + d.baseObraFecha, 0);
+  const sumaPresentesPropiosMes = detallesFechasObraMes.reduce((acc, d) => acc + d.presentesPropios, 0);
+
   const numeradorT1 = esModoMesObraEspecifica
-    ? presEfectivos
+    ? (detallesFechasObraMes.length > 0 ? sumaPresentesPropiosMes : presEfectivos)
     : (totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos);
 
   const denominadorBase = (fecha !== "TODAS")
@@ -1927,7 +2049,7 @@ function renderDashboard() {
     : (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : (activos || numeradorT1));
 
   const denominadorT1 = esModoMesObraEspecifica
-    ? (denominadorBase > 0 ? denominadorBase : Math.max(presEfectivos, totalReg))
+    ? (sumaBaseObraMes > 0 ? sumaBaseObraMes : (denominadorBase > 0 ? denominadorBase : Math.max(numeradorT1, totalReg)))
     : Math.max(numeradorT1, denominadorBase);
 
   const pctDiagramaT1 = denominadorT1 > 0
@@ -1944,7 +2066,7 @@ function renderDashboard() {
     t1ObraMesEl.classList.remove("hidden");
     t1ObraMesEl.classList.add("flex");
 
-    document.getElementById("kpi-presentes-om").textContent = presEfectivos;
+    document.getElementById("kpi-presentes-om").textContent = numeradorT1;
 
     const flechaStd = document.getElementById("flecha-asistencia");
     const flechaOm = document.getElementById("flecha-asistencia-om");
@@ -1968,17 +2090,20 @@ function renderDashboard() {
     document.getElementById("kpi-injust-om").textContent = inj;
     document.getElementById("kpi-visitas-om").textContent = vis;
 
-    const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap);
+    const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap, fechasKpi);
     const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
     if (apoyoOmWrap) {
       if (detallesObraMes.length > 0) {
-        apoyoOmWrap.innerHTML = detallesObraMes.map(item => `
-          <div class="whitespace-nowrap">
-            <span class="font-extrabold text-emerald-700">+ ${item.cant}</span>
-            <span class="font-bold text-slate-900 ml-1">${item.etiqueta}</span>
-            ${item.fechaTxt ? `<span class="font-medium text-slate-600">${item.fechaTxt}</span>` : ""}
-          </div>
-        `).join("");
+        apoyoOmWrap.innerHTML = detallesObraMes.map(item => {
+          const signoColor = item.tipo === "van_negativo" ? "text-red-700" : "text-emerald-700";
+          return `
+            <div class="whitespace-nowrap">
+              <span class="font-extrabold ${signoColor}">${item.signo} ${item.cant}</span>
+              <span class="font-bold text-slate-900 ml-1">${item.etiqueta}</span>
+              ${item.fechaTxt ? `<span class="font-medium text-slate-600">${item.fechaTxt}</span>` : ""}
+            </div>
+          `;
+        }).join("");
         apoyoOmWrap.classList.remove("hidden");
         apoyoOmWrap.classList.add("flex");
       } else {
