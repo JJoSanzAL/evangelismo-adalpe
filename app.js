@@ -1567,21 +1567,21 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
   const actualReal = Math.max(0, Number(presentesVal) || 0);
   const referencia = Math.max(actualReal, Number(habilitadosVal) || 0, 1);
   const pct = Math.max(0, Math.min(100, Number(pctCumplimiento) || 0));
-  const valorEscalaPct = Number((referencia * (pct / 100)).toFixed(2));
   const subInfo = detalleResumen || `${actualReal} de ${referencia} habilitados`;
 
-  const colorBarra = pct >= 80 ? "#059669" : (pct >= 60 ? "#0284c7" : "#d97706");
+  const colorBarra = pct >= 80 ? "#047857" : (pct >= 60 ? "#0369a1" : "#b45309");
 
   const bulletPlugin = {
-    id: "bulletExecutivePlugin_" + canvasId,
+    id: "bulletTraditionalPlugin_" + canvasId,
     beforeDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
-      if (!chartArea || !scales.x) return;
+      if (!chartArea || !scales.x || !scales.y) return;
       const xScale = scales.x;
+      const yCenter = scales.y.getPixelForValue(0);
 
-      const barTop = chartArea.top + 38;
-      const barHeight = Math.min(46, Math.max(28, (chartArea.bottom - chartArea.top) * 0.26));
-      const barBottom = barTop + barHeight;
+      const bandHeight = Math.min(54, Math.max(36, (chartArea.bottom - chartArea.top) * 0.36));
+      const bandTop = Math.max(chartArea.top + 24, yCenter - bandHeight / 2);
+      const bandBottom = bandTop + bandHeight;
 
       const bands = [
         { from: 0.0, to: 0.6, color: "#f1f5f9" },
@@ -1592,39 +1592,40 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       ctx.save();
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "800 15px sans-serif";
+      ctx.font = "800 14px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 13);
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`${pct}%`, chartArea.left, chartArea.top + 11);
 
       ctx.fillStyle = "#475569";
       ctx.font = "600 11px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText(subInfo, chartArea.right, chartArea.top + 13);
+      ctx.fillText(subInfo, chartArea.right, chartArea.top + 11);
 
       bands.forEach(b => {
         const xStart = xScale.getPixelForValue(referencia * b.from);
         const xEnd = xScale.getPixelForValue(referencia * b.to);
         ctx.fillStyle = b.color;
-        ctx.fillRect(xStart, barTop, Math.max(0, xEnd - xStart), barHeight);
+        ctx.fillRect(xStart, bandTop, Math.max(0, xEnd - xStart), bandHeight);
       });
 
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 1;
       ctx.strokeRect(
         xScale.getPixelForValue(0),
-        barTop,
+        bandTop,
         Math.max(0, xScale.getPixelForValue(referencia) - xScale.getPixelForValue(0)),
-        barHeight
+        bandHeight
       );
 
       [
-        { frac: 0.6, label: "60%", color: "#d97706", align: "center", offsetX: 0 },
-        { frac: 0.8, label: "80%", color: "#059669", align: "center", offsetX: 0 }
+        { frac: 0.6, label: "60%", color: "#d97706" },
+        { frac: 0.8, label: "80%", color: "#059669" }
       ].forEach(m => {
         const xMark = xScale.getPixelForValue(referencia * m.frac);
         ctx.beginPath();
-        ctx.moveTo(xMark, barTop - 5);
-        ctx.lineTo(xMark, barBottom + 5);
+        ctx.moveTo(xMark, bandTop - 4);
+        ctx.lineTo(xMark, bandBottom + 4);
         ctx.strokeStyle = m.color;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
@@ -1633,14 +1634,14 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
         ctx.setLineDash([]);
         ctx.fillStyle = m.color;
         ctx.font = "bold 9px sans-serif";
-        ctx.textAlign = m.align;
-        ctx.fillText(m.label, xMark + m.offsetX, barTop - 9);
+        ctx.textAlign = "center";
+        ctx.fillText(m.label, xMark, bandTop - 7);
       });
 
       const xTarget = xScale.getPixelForValue(referencia);
       ctx.beginPath();
-      ctx.moveTo(xTarget, barTop - 8);
-      ctx.lineTo(xTarget, barBottom + 8);
+      ctx.moveTo(xTarget, bandTop - 6);
+      ctx.lineTo(xTarget, bandBottom + 6);
       ctx.strokeStyle = "#1e3a8a";
       ctx.lineWidth = 2.5;
       ctx.setLineDash([]);
@@ -1649,13 +1650,41 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       ctx.fillStyle = "#1e3a8a";
       ctx.font = "bold 9px sans-serif";
       ctx.textAlign = "right";
-      ctx.fillText("Meta", xTarget, barTop - 9);
+      ctx.fillText("Meta", xTarget, bandTop - 7);
 
       ctx.fillStyle = "#64748b";
       ctx.font = "500 10px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("Franjas: <60% base · 60–80% aceptable · 80–100% óptimo", chartArea.left, barBottom + 24);
+      ctx.fillText("Franjas: <60% base · 60–80% aceptable · 80–100% óptimo", chartArea.left, bandBottom + 18);
 
+      ctx.restore();
+    },
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.x || !scales.y) return;
+      const xScale = scales.x;
+      const yCenter = scales.y.getPixelForValue(0);
+      const xStart = xScale.getPixelForValue(0);
+      const xEnd = xScale.getPixelForValue(actualReal);
+      const labelPct = `${pct}%`;
+
+      ctx.save();
+      if (!Number.isNaN(xEnd) && !Number.isNaN(yCenter)) {
+        const anchoBarraPx = Math.max(0, xEnd - xStart);
+        ctx.font = "800 11px sans-serif";
+        ctx.textBaseline = "middle";
+        const textW = ctx.measureText(labelPct).width;
+        if (anchoBarraPx >= textW + 14) {
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.fillText(labelPct, xStart + anchoBarraPx / 2, yCenter);
+        } else {
+          ctx.fillStyle = colorBarra;
+          ctx.textAlign = "left";
+          const xPos = Math.min(xEnd + 6, chartArea.right - textW - 2);
+          ctx.fillText(labelPct, xPos, yCenter);
+        }
+      }
       ctx.restore();
     }
   };
@@ -1667,10 +1696,10 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       datasets: [
         {
           label: "Presentes efectivos",
-          data: [valorEscalaPct],
+          data: [actualReal],
           backgroundColor: colorBarra,
-          borderRadius: 5,
-          barThickness: 22
+          borderRadius: 4,
+          barThickness: 18
         }
       ]
     },
@@ -1679,7 +1708,7 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 8, right: 8, left: 2, bottom: 4 }
+        padding: { top: 8, right: 34, left: 2, bottom: 6 }
       },
       scales: {
         x: {
@@ -1722,7 +1751,6 @@ function crearBulletAsistenciaEfectiva(canvasId, instanceRef, presentesVal, habi
     plugins: [bulletPlugin]
   });
 }
-
 function actualizarTextoLineaEstado(elId, arr, unidad, idxObjetivo, tieneVanArr) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -1861,6 +1889,11 @@ function calcularAcumuladoMensualParaFlechas(mesSeleccionado, obra, matMap) {
     diffTr: actual.trMes - anterior.trMes
   };
 }
+
+let presBullet = 0;
+let habBullet = 0;
+let pctBullet = 0;
+let detalleBullet = "";
 
 function renderDashboard() {
   const mes = document.getElementById("filtro-mes").value;
@@ -2226,33 +2259,37 @@ function renderDashboard() {
   chartVarEvang = crearGraficoLineaConApoyo("chart-var-evang", chartVarEvang, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan);
   chartVarTratados = crearGraficoLineaConApoyo("chart-var-tratados", chartVarTratados, "Tratados", serieTr, "#f97316", labels, serieTieneVan);
 
-  const serieBulletPresentes = obra === "TODAS"
+  const esTotalAdalpe = (obra === "TODAS");
+  const serieBulletPresentes = esTotalAdalpe
     ? desglosesPorClave.map(d => d.totalEnCampo)
     : seriePres;
 
   const esVistaPuntual = (groupKey === "FECHA" && fecha !== "TODAS" && idxObjetivo >= 0);
-  const presBullet = esVistaPuntual
+  const sumaBulletPeriodo = serieBulletPresentes.reduce((acc, v) => acc + (Number(v) || 0), 0);
+
+  presBullet = esVistaPuntual
     ? (serieBulletPresentes[idxObjetivo] || 0)
-    : (serieBulletPresentes.length > 0
-      ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
-      : (obra === "TODAS" ? totalHermanosEnCampo : presEfectivos));
+    : (esTotalAdalpe
+      ? (sumaBulletPeriodo > 0 ? sumaBulletPeriodo : totalHermanosEnCampo)
+      : (serieBulletPresentes.length > 0
+        ? Math.round(serieBulletPresentes.reduce((a, b) => a + b, 0) / serieBulletPresentes.length)
+        : presEfectivos));
 
-  const habBullet = esVistaPuntual
+  habBullet = esVistaPuntual
     ? (serieHabilitados[idxObjetivo] || activos || totalReg)
-    : (serieHabilitados.length > 0
-      ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
-      : (activos || totalReg));
+    : (esTotalAdalpe
+      ? (sumaHabilitadosPeriodo > 0 ? sumaHabilitadosPeriodo : Math.max(presBullet, activos || totalReg))
+      : (serieHabilitados.length > 0
+        ? Math.round(serieHabilitados.reduce((a, b) => a + b, 0) / serieHabilitados.length)
+        : (activos || totalReg)));
 
-  const sumaPresPeriodo = seriePres.reduce((acc, v) => acc + (Number(v) || 0), 0);
-  const pctBullet = esVistaPuntual
-    ? (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct)
-    : (sumaHabilitadosPeriodo > 0
-      ? Math.round((sumaPresPeriodo / sumaHabilitadosPeriodo) * 100)
-      : (habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct));
+  pctBullet = habBullet > 0 ? Math.round((presBullet / habBullet) * 100) : pct;
 
-  const detalleBullet = esVistaPuntual
+  detalleBullet = esVistaPuntual
     ? `${presBullet} de ${habBullet} habilitados`
-    : `Prom: ${presBullet} de ${habBullet} hab.`;
+    : (esTotalAdalpe
+      ? `Total: ${presBullet} de ${habBullet} hab.`
+      : `Prom: ${presBullet} de ${habBullet} hab.`);
 
   const donaEmpty = document.getElementById("dona-empty-msg");
   if (chartDona) chartDona.destroy();
@@ -4090,13 +4127,18 @@ function renderizarGraficosCongregacionesVsCentral() {
     "rgba(30, 58, 138, 0.14)"
   );
 
+  const prevCtx = ultimoContextoGraficos || {};
   const matMapCtx = construirMapaMatriculados();
+  const labelsCtx = (labelsViernes && labelsViernes.length > 0) ? labelsViernes : (prevCtx.labels || []);
+  const seriePresCtx = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Presentes efectivos")?.data) || prevCtx.seriePres || [];
+  const serieVanCtx = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || prevCtx.serieVan || [];
+  const serieCongCtx = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Congregación")?.data) || prevCtx.serieCong || [];
   ultimoContextoGraficos = {
     mesSel,
-    labels: labelsViernes,
-    seriePres: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Presentes efectivos")?.data) || [],
-    serieVan: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || [],
-    serieCong: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Congregación")?.data) || [],
+    labels: labelsCtx,
+    seriePres: seriePresCtx,
+    serieVan: serieVanCtx,
+    serieCong: serieCongCtx,
     congDetalleArr: fechasOrdenadas.map(fIso => {
       const obrasApoyo = new Set();
       (DB.asistencia || []).forEach(r => {
@@ -4109,18 +4151,28 @@ function renderizarGraficosCongregacionesVsCentral() {
       });
       return Array.from(obrasApoyo);
     }),
-    serieTieneVan: fechasOrdenadas.map(fIso =>
-      (DB.asistencia || []).some(r => claveFecha(r.Fecha) === fIso && esRegistroPresenteEnVan(r))
-    ),
-    serieEv: (chartEvang?.data?.datasets?.find(d => d.label === "Evangelizados")?.data) || [],
-    serieTr: (chartEvang?.data?.datasets?.find(d => d.label === "Tratados")?.data) || [],
+    serieTieneVan: fechasOrdenadas.map((fIso, idx) => {
+      const obraSel = document.getElementById("filtro-obra")?.value || "TODAS";
+      const vanArrActual = (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || [];
+      const nVan = Number(vanArrActual[idx]) || 0;
+      if (nVan > 0) return true;
+      return (DB.asistencia || []).some(r => {
+        if (claveFecha(r.Fecha) !== fIso || !esRegistroPresenteEnVan(r)) return false;
+        if (!obraSel || obraSel === "TODAS") return true;
+        const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+        const orig = obtenerOrigenRegistroAsis(r, matMapCtx);
+        return sedeEf === obraSel || orig === obraSel;
+      });
+    }),
+    serieEv: (chartEvang?.data?.datasets?.find(d => d.label === "Evangelizados")?.data) || prevCtx.serieEv || [],
+    serieTr: (chartEvang?.data?.datasets?.find(d => d.label === "Tratados")?.data) || prevCtx.serieTr || [],
     serieJust: (chartAsis?.data?.datasets?.find(d => d.label === "Justif.")?.data) || [],
     serieInj: (chartAsis?.data?.datasets?.find(d => d.label === "Injust.")?.data) || [],
     seriePctEfectiva: (chartAsis?.data?.datasets?.find(d => d.label === "% Efectiva")?.data) || [],
-    presBullet: Number(document.getElementById("kpi-presentes")?.textContent) || 0,
-    habBullet: Number(document.getElementById("kpi-activos")?.textContent) || 1,
-    pctBullet: parseInt(document.getElementById("kpi-pct-asistencia")?.textContent, 10) || 0,
-    detalleBullet: document.getElementById("kpi-pct-asistencia")?.textContent || "",
+    presBullet,
+    habBullet,
+    pctBullet,
+    detalleBullet,
     evangCongSeries,
     tratadosCongSeries,
     centralEvangDia,
