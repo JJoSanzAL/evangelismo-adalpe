@@ -160,7 +160,8 @@
   <div class="lg:col-span-6 bg-white p-3.5 rounded-xl shadow-sm border-l-4 border-emerald-600 flex flex-col justify-between">
     <p class="text-xs font-bold text-slate-500 uppercase">Asistencia Efectiva (Presentes)</p>
 
-    <div class="flex items-center justify-between gap-3 my-1.5 flex-wrap">
+    <!-- DISEÑO ESTÁNDAR TARJETA 1 -->
+    <div id="t1-layout-standard" class="flex items-center justify-between gap-3 my-1.5 flex-wrap">
       <div class="flex items-start gap-3 flex-wrap">
         <div class="flex items-center gap-2.5 shrink-0">
           <div class="flex items-baseline gap-1.5">
@@ -181,13 +182,50 @@
       </div>
     </div>
 
-    <div class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold">
+    <div id="t1-footer-standard" class="flex items-center justify-between gap-2 mt-1.5 pt-1.5 border-t border-slate-100 text-xs font-bold">
       <div class="flex flex-wrap items-center gap-2.5">
         <span class="text-amber-700">Just: <b id="kpi-just">0</b></span>
         <span class="text-red-700">Injust: <b id="kpi-injust">0</b></span>
         <span class="text-sky-700">Visitas: <b id="kpi-visitas">0</b></span>
       </div>
       <span id="kpi-pct-asistencia" class="text-xs sm:text-sm font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded shrink-0">0%</span>
+    </div>
+
+    <!-- DISEÑO ANILLO + LISTA LIMPIA: TODAS LAS SEMANAS + OBRA ESPECÍFICA -->
+    <div id="t1-layout-obra-mes" class="hidden mt-1.5 items-stretch justify-between gap-3">
+      <!-- IZQUIERDA: NÚMERO/HERMANOS + ANILLO PROGRESO + PIE JUST/INJUST/VISITAS -->
+      <div class="flex-1 flex flex-col justify-between min-w-0">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex flex-col items-start shrink-0">
+            <div class="flex items-center gap-1.5">
+              <span id="kpi-presentes-om" class="text-3xl font-extrabold text-slate-900 leading-none">0</span>
+              <span id="flecha-asistencia-om" class="text-2xl leading-none font-black select-none text-slate-400"></span>
+            </div>
+            <span class="text-xs font-semibold text-slate-600 mt-1">Hermanos</span>
+          </div>
+
+          <!-- ANILLO SVG CON % Y FRACCIÓN -->
+          <div class="relative w-20 h-20 flex items-center justify-center shrink-0 mx-auto">
+            <svg class="w-20 h-20 -rotate-90" viewBox="0 0 84 84">
+              <circle cx="42" cy="42" r="34" fill="none" stroke="#e2e8f0" stroke-width="7"></circle>
+              <circle id="kpi-ring-om" cx="42" cy="42" r="34" fill="none" stroke="#059669" stroke-width="7" stroke-linecap="round" stroke-dasharray="213.63" stroke-dashoffset="213.63"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">
+              <span id="kpi-pct-om" class="text-sm font-extrabold text-slate-900">0%</span>
+              <span id="kpi-frac-om" class="text-[11px] font-bold text-slate-600">0/0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-2 pt-1.5 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold">
+          <span class="text-amber-700">Just: <b id="kpi-just-om">0</b></span>
+          <span class="text-red-700">Injust: <b id="kpi-injust-om">0</b></span>
+          <span class="text-sky-700">Visitas: <b id="kpi-visitas-om">0</b></span>
+        </div>
+      </div>
+
+      <!-- DERECHA: LISTA DE APOYOS SIN FONDO VERDE -->
+      <div id="kpi-apoyo-om-wrap" class="hidden pl-3 border-l border-slate-200 flex-col justify-center space-y-1 text-xs leading-snug shrink-0"></div>
     </div>
 
     <span id="kpi-activos" class="hidden">0</span>
@@ -531,6 +569,6 @@
     </div>
   </aside>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
