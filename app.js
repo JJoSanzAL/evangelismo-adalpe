@@ -1197,19 +1197,45 @@ function dibujarMiniVanEnCanvas(ctx, cx, cy, colorHex) {
   }
 }
 
-function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr) {
+
+function calcularTechoEjeY(valores, esPopup = false) {
+  const nums = (Array.isArray(valores) ? valores : [])
+    .map(v => Number(v))
+    .filter(v => Number.isFinite(v) && v > 0);
+  const maxVal = nums.length > 0 ? Math.max(...nums) : 0;
+  if (maxVal <= 0) return 5;
+
+  let paso = 1;
+  if (maxVal <= 10) paso = 1;
+  else if (maxVal <= 20) paso = 2;
+  else if (maxVal <= 50) paso = 10;
+  else if (maxVal <= 100) paso = 20;
+  else if (maxVal <= 500) paso = 50;
+  else paso = 100;
+
+  const techo = Math.ceil(maxVal / paso) * paso;
+  return techo;
+}
+
+function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr, congArr, labelsArr, esPopup = false, congDetalleArr = null) {
   if (instanceRef) instanceRef.destroy();
   const safePropios = Array.isArray(propiosArr) ? propiosArr.map(v => Number(v) || 0) : [];
   const safeVan = Array.isArray(vanArr) ? vanArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
   const safeCong = Array.isArray(congArr) ? congArr.map(v => Number(v) || 0) : safePropios.map(() => 0);
+  const safeCongDet = Array.isArray(congDetalleArr) ? congDetalleArr : safePropios.map(() => []);
 
   const avgPropios = safePropios.length > 0
     ? Number((safePropios.reduce((a, b) => a + b, 0) / safePropios.length).toFixed(1))
     : 0;
   const avgSeries = safePropios.map(() => avgPropios);
 
-  const maxVal = Math.max(0, ...safePropios, ...safeVan, ...safeCong, avgPropios);
-  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.25) : 5;
+  const esEscritorio = !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
+  const fontEtiqueta = esEscritorio ? (esPopup ? "bold 12px sans-serif" : "bold 11px sans-serif") : "bold 10px sans-serif";
+  const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
+  const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 9;
+
+  const suggestedMax = calcularTechoEjeY([...safePropios, ...safeVan, ...safeCong, avgPropios], esPopup);
+  const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const etiquetasPlugin = {
     id: "etiquetasHermanosApoyo_" + canvasId,
@@ -1220,13 +1246,13 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
       const metaLinea = chart.getDatasetMeta(2);
 
       ctx.save();
-      ctx.font = "bold 10px sans-serif";
+      ctx.font = fontEtiqueta;
       ctx.textAlign = "center";
 
       if (metaVan && metaVan.data) {
         metaVan.data.forEach((bar, idx) => {
           const v = safeVan[idx] || 0;
-          if (v > 0) {
+          if (v > 0 && bar && !Number.isNaN(bar.x) && !Number.isNaN(bar.y)) {
             ctx.fillStyle = "#0f766e";
             ctx.textBaseline = "bottom";
             ctx.fillText(`+${v}`, bar.x, bar.y - 3);
@@ -1237,10 +1263,12 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
       if (metaCong && metaCong.data) {
         metaCong.data.forEach((bar, idx) => {
           const c = safeCong[idx] || 0;
-          if (c > 0) {
+          if (c > 0 && bar && !Number.isNaN(bar.x) && !Number.isNaN(bar.y)) {
+            const detArr = Array.isArray(safeCongDet[idx]) ? safeCongDet[idx] : [];
+            const obrasTxt = detArr.length > 0 ? ` (${detArr.join(", ")})` : "";
             ctx.fillStyle = "#4338ca";
             ctx.textBaseline = "bottom";
-            ctx.fillText(`+${c}`, bar.x, bar.y - 3);
+            ctx.fillText(`+${c}${obrasTxt}`, bar.x, bar.y - 3);
           }
         });
       }
@@ -1248,9 +1276,11 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
       if (metaLinea && metaLinea.data) {
         metaLinea.data.forEach((pt, idx) => {
           const pr = safePropios[idx] || 0;
-          ctx.fillStyle = "#15803d";
-          ctx.textBaseline = "bottom";
-          ctx.fillText(String(pr), pt.x, pt.y - 6);
+          if (pt && !Number.isNaN(pt.x) && !Number.isNaN(pt.y)) {
+            ctx.fillStyle = "#15803d";
+            ctx.textBaseline = "bottom";
+            ctx.fillText(String(pr), pt.x, pt.y - 6);
+          }
         });
       }
 
@@ -1322,16 +1352,16 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 16, right: 10, left: 4 }
+        padding: { top: 18, right: 12, left: 4 }
       },
       scales: {
         y: {
           beginAtZero: true,
           suggestedMax,
-          ticks: { precision: 0, font: { size: 10 } }
+          ticks: { stepSize: stepSizeY, precision: 0, font: { size: fontTick, weight: "600" }, color: "#334155" }
         },
         x: {
-          ticks: { font: { size: 10 } }
+          ticks: { font: { size: fontTick, weight: "600" }, color: "#334155" }
         }
       },
       plugins: {
@@ -1343,10 +1373,14 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
             boxWidth: 10,
             boxHeight: 10,
             padding: 8,
-            font: { size: 9 }
+            font: { size: fontLegend, weight: "600" }
           }
         },
         tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10,
+          titleFont: { size: fontTick + 1 },
+          bodyFont: { size: fontTick },
           callbacks: {
             label: (ctx) => {
               const lbl = String(ctx.dataset.label || "");
@@ -1355,9 +1389,11 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
               const pr = safePropios[idx] || 0;
               const v = safeVan[idx] || 0;
               const c = safeCong[idx] || 0;
+              const detArr = Array.isArray(safeCongDet[idx]) ? safeCongDet[idx] : [];
+              const detTxt = detArr.length > 0 ? ` [${detArr.join(", ")}]` : "";
               const ap = v + c;
               if (lbl === "Van") return `Van: +${v}`;
-              if (lbl === "Congregación") return `Congregación: +${c}`;
+              if (lbl === "Congregación") return `Congregación: +${c}${detTxt}`;
               if (idx === 0) return `Presentes efectivos: ${pr} (Apoyo: ${ap})`;
               const prev = safePropios[idx - 1];
               const diff = pr - prev;
@@ -1374,7 +1410,7 @@ function crearGraficoHermanosConApoyo(canvasId, instanceRef, propiosArr, vanArr,
   });
 }
 
-function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, tieneVanArr) {
+function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, colorHex, labelsArr, tieneVanArr, esPopup = false) {
   if (instanceRef) instanceRef.destroy();
   const safeArr = Array.isArray(dataArr) ? dataArr.map(v => Number(v) || 0) : [];
   const safeVanFlag = Array.isArray(tieneVanArr) ? tieneVanArr.map(Boolean) : safeArr.map(() => false);
@@ -1384,9 +1420,14 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
     : 0;
   const avgSeries = safeArr.map(() => avgVal);
 
-  const maxVal = Math.max(0, ...safeArr, avgVal);
+  const esEscritorio = !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
+  const fontEtiqueta = esEscritorio ? (esPopup ? "bold 12px sans-serif" : "bold 11px sans-serif") : "bold 10px sans-serif";
+  const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
+  const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 9;
+
   const hayAlgunaVan = safeVanFlag.some(Boolean);
-  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * (hayAlgunaVan ? 1.32 : 1.22)) : 5;
+  const suggestedMax = calcularTechoEjeY([...safeArr, avgVal], esPopup);
+  const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const rgbaMap = {
     "#f97316": "rgba(249, 115, 22, 0.16)",
@@ -1401,7 +1442,7 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       const metaLinea = chart.getDatasetMeta(0);
 
       ctx.save();
-      ctx.font = "bold 10px sans-serif";
+      ctx.font = fontEtiqueta;
       ctx.textAlign = "center";
 
       if (metaLinea && metaLinea.data) {
@@ -1466,12 +1507,16 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: hayAlgunaVan ? 26 : 16, right: 10, left: 4 }
+        padding: { top: hayAlgunaVan ? 26 : 16, right: 12, left: 4 }
       },
       scales: {
         y: {
           beginAtZero: true,
-          suggestedMax
+          suggestedMax,
+          ticks: { stepSize: stepSizeY, precision: 0, font: { size: fontTick, weight: "600" }, color: "#334155" }
+        },
+        x: {
+          ticks: { font: { size: fontTick, weight: "600" }, color: "#334155" }
         }
       },
       plugins: {
@@ -1483,10 +1528,14 @@ function crearGraficoLineaConApoyo(canvasId, instanceRef, labelText, dataArr, co
             boxWidth: 10,
             boxHeight: 10,
             padding: 8,
-            font: { size: 9 }
+            font: { size: fontLegend, weight: "600" }
           }
         },
         tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10,
+          titleFont: { size: fontTick + 1 },
+          bodyFont: { size: fontTick },
           callbacks: {
             label: (ctx) => {
               const lbl = String(ctx.dataset.label || "");
@@ -2368,8 +2417,8 @@ function renderDashboard() {
     }
   };
 
-  const maxEv = Math.max(10, ...serieEv);
-  const maxTr = Math.max(50, ...serieTr);
+  const maxEv = calcularTechoEjeY(serieEv, false);
+  const maxTr = calcularTechoEjeY(serieTr, false);
 
   if (chartEvang) chartEvang.destroy();
   chartEvang = new Chart(document.getElementById("chart-evangelismo"), {
@@ -2406,14 +2455,14 @@ function renderDashboard() {
         },
         yEv: {
           beginAtZero: true,
-          suggestedMax: Math.ceil(maxEv * 1.22),
+          suggestedMax: maxEv,
           position: "left",
           grid: { color: "rgba(148, 163, 184, 0.16)" },
           ticks: { precision: 0, font: { size: 10 }, color: "#1d4ed8" }
         },
         yTr: {
           beginAtZero: true,
-          suggestedMax: Math.ceil(maxTr * 1.22),
+          suggestedMax: maxTr,
           position: "right",
           grid: { drawOnChartArea: false },
           ticks: { precision: 0, font: { size: 10 }, color: "#c2410c" }
@@ -3797,7 +3846,7 @@ async function anularMultaPolo(idMulta) {
   await enviarAccion({ action: "anularMultaPolo", id_multa: idMulta });
 }
 
-function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieLinea, labelsArr, seriesCong4, lineaCentralDiaArr, colorLineaHex, areaLineaRgba) {
+function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieLinea, labelsArr, seriesCong4, lineaCentralDiaArr, colorLineaHex, areaLineaRgba, esPopup = false) {
   if (instanceRef) instanceRef.destroy();
   const canvasEl = document.getElementById(canvasId);
   if (!canvasEl) return null;
@@ -3821,8 +3870,13 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
     safeCongSeries.reduce((sum, s) => sum + (s.data[idx] || 0), 0)
   );
 
-  const maxVal = Math.max(0, ...totalesApilados, ...safeCentralDia);
-  const suggestedMax = maxVal > 0 ? Math.ceil(maxVal * 1.24) : 5;
+  const esEscritorio = !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
+  const fontEtiqueta = esEscritorio ? (esPopup ? "700 12px sans-serif" : "700 11px sans-serif") : "700 10px sans-serif";
+  const fontTick = esEscritorio ? (esPopup ? 12 : 11) : 10;
+  const fontLegend = esEscritorio ? (esPopup ? 12 : 11) : 10;
+
+  const suggestedMax = calcularTechoEjeY([...totalesApilados, ...safeCentralDia], esPopup);
+  const stepSizeY = suggestedMax <= 10 ? 1 : (suggestedMax <= 20 ? 2 : (suggestedMax <= 50 ? 10 : (suggestedMax <= 100 ? 20 : 50)));
 
   const etiquetasEjecutivasPlugin = {
     id: "etiquetasCongVsCentral_" + canvasId,
@@ -3832,7 +3886,7 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
       const metaCentral = chart.getDatasetMeta(numCong);
 
       ctx.save();
-      ctx.font = "700 10px sans-serif";
+      ctx.font = fontEtiqueta;
       ctx.textAlign = "center";
 
       if (numCong > 0) {
@@ -3903,14 +3957,14 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
       responsive: true,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 18, right: 10, left: 4, bottom: 2 }
+        padding: { top: 18, right: 12, left: 4, bottom: 2 }
       },
       scales: {
         x: {
           stacked: true,
           grid: { display: false },
           border: { display: false },
-          ticks: { font: { size: 10, weight: "600" }, color: "#475569" }
+          ticks: { font: { size: fontTick, weight: "600" }, color: "#475569" }
         },
         y: {
           stacked: true,
@@ -3918,7 +3972,7 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
           suggestedMax,
           border: { display: false },
           grid: { color: "rgba(148, 163, 184, 0.14)" },
-          ticks: { precision: 0, font: { size: 10, weight: "600" }, color: "#64748b" }
+          ticks: { stepSize: stepSizeY, precision: 0, font: { size: fontTick, weight: "600" }, color: "#64748b" }
         }
       },
       plugins: {
@@ -3930,13 +3984,15 @@ function crearGraficoCongregacionesVsCentral(canvasId, instanceRef, tituloSerieL
             boxWidth: 10,
             boxHeight: 10,
             padding: 12,
-            font: { size: 10, weight: "600" },
+            font: { size: fontLegend, weight: "600" },
             color: "#334155"
           }
         },
         tooltip: {
           backgroundColor: "#0f172a",
           padding: 10,
+          titleFont: { size: fontTick + 1 },
+          bodyFont: { size: fontTick },
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}`
           }
@@ -4023,12 +4079,36 @@ function renderizarGraficosCongregacionesVsCentral() {
     "rgba(30, 58, 138, 0.14)"
   );
 
+  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
+    "chart-tratados-mes-cong",
+    chartTratadosMesCong,
+    "Central (del día)",
+    labelsViernes,
+    tratadosCongSeries,
+    centralTratadosDia,
+    "#1e3a8a",
+    "rgba(30, 58, 138, 0.14)"
+  );
+
+  const matMapCtx = construirMapaMatriculados();
   ultimoContextoGraficos = {
     mesSel,
     labels: labelsViernes,
     seriePres: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Presentes efectivos")?.data) || [],
     serieVan: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Van")?.data) || [],
     serieCong: (chartVarHermanos?.data?.datasets?.find(d => d.label === "Congregación")?.data) || [],
+    congDetalleArr: fechasOrdenadas.map(fIso => {
+      const obrasApoyo = new Set();
+      (DB.asistencia || []).forEach(r => {
+        if (claveFecha(r.Fecha) !== fIso || parsearCodigoAsistencia(r) !== 1) return;
+        const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+        const orig = obtenerOrigenRegistroAsis(r, matMapCtx);
+        if (!esRegistroPresenteEnVan(r) && orig && sedeEf && orig !== sedeEf) {
+          obrasApoyo.add(orig);
+        }
+      });
+      return Array.from(obrasApoyo);
+    }),
     serieTieneVan: fechasOrdenadas.map(fIso =>
       (DB.asistencia || []).some(r => claveFecha(r.Fecha) === fIso && esRegistroPresenteEnVan(r))
     ),
@@ -4046,17 +4126,6 @@ function renderizarGraficosCongregacionesVsCentral() {
     centralEvangDia,
     centralTratadosDia
   };
-
-  chartTratadosMesCong = crearGraficoCongregacionesVsCentral(
-    "chart-tratados-mes-cong",
-    chartTratadosMesCong,
-    "Central (del día)",
-    labelsViernes,
-    tratadosCongSeries,
-    centralTratadosDia,
-    "#1e3a8a",
-    "rgba(30, 58, 138, 0.14)"
-  );
 }
 
 
@@ -4101,10 +4170,30 @@ function abrirPopupGrafico(tipo) {
   bodyEl.innerHTML = "";
 
   if (!ultimoContextoGraficos) {
-    renderDashboard();
+    try { renderDashboard(); } catch (e) { console.error(e); }
   }
-  const dataRef = ultimoContextoGraficos;
-  if (!dataRef) return;
+  const dataRef = ultimoContextoGraficos || {
+    mesSel: document.getElementById("filtro-mes")?.value || "TODOS",
+    labels: [],
+    seriePres: [],
+    serieVan: [],
+    serieCong: [],
+    congDetalleArr: [],
+    serieTieneVan: [],
+    serieEv: [],
+    serieTr: [],
+    serieJust: [],
+    serieInj: [],
+    seriePctEfectiva: [],
+    presBullet: Number(document.getElementById("kpi-presentes")?.textContent) || 0,
+    habBullet: Number(document.getElementById("kpi-activos")?.textContent) || 1,
+    pctBullet: parseInt(document.getElementById("kpi-pct-asistencia")?.textContent, 10) || 0,
+    detalleBullet: document.getElementById("kpi-pct-asistencia")?.textContent || "",
+    evangCongSeries: { NA: [], LH: [], SJL: [], Belaunde: [] },
+    tratadosCongSeries: { NA: [], LH: [], SJL: [], Belaunde: [] },
+    centralEvangDia: [],
+    centralTratadosDia: []
+  };
 
   const {
     labels,
@@ -4154,9 +4243,9 @@ function abrirPopupGrafico(tipo) {
       </div>
     `;
     popupChartInstances.push(
-      crearGraficoHermanosConApoyo("popup-chart-hermanos", null, seriePres, serieVan, serieCong, labels),
-      crearGraficoLineaConApoyo("popup-chart-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan),
-      crearGraficoLineaConApoyo("popup-chart-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan)
+      crearGraficoHermanosConApoyo("popup-chart-hermanos", null, seriePres, serieVan, serieCong, labels, true, dataRef.congDetalleArr),
+      crearGraficoLineaConApoyo("popup-chart-evang", null, "Evangelizados", serieEv, "#2563eb", labels, serieTieneVan, true),
+      crearGraficoLineaConApoyo("popup-chart-tratados", null, "Tratados", serieTr, "#f97316", labels, serieTieneVan, true)
     );
   } else if (tipo === "asistencia") {
     tituloEl.textContent = "Evolución de Asistencia";
@@ -4189,8 +4278,8 @@ function abrirPopupGrafico(tipo) {
     tituloEl.textContent = "Evangelizados y Tratados";
     subEl.textContent = "Comparativo por periodo con doble escala";
     bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
-    const maxEv = Math.max(10, ...(serieEv || []));
-    const maxTr = Math.max(50, ...(serieTr || []));
+    const maxEv = calcularTechoEjeY(serieEv || [], true);
+    const maxTr = calcularTechoEjeY(serieTr || [], true);
     const ch = new Chart(document.getElementById("popup-chart-single"), {
       type: "bar",
       data: {
@@ -4205,8 +4294,8 @@ function abrirPopupGrafico(tipo) {
         maintainAspectRatio: false,
         scales: {
           x: { grid: { display: false } },
-          yEv: { beginAtZero: true, suggestedMax: Math.ceil(maxEv * 1.22), position: "left", ticks: { precision: 0, color: "#1d4ed8" } },
-          yTr: { beginAtZero: true, suggestedMax: Math.ceil(maxTr * 1.22), position: "right", grid: { drawOnChartArea: false }, ticks: { precision: 0, color: "#c2410c" } }
+          yEv: { beginAtZero: true, suggestedMax: maxEv, position: "left", ticks: { precision: 0, color: "#1d4ed8" } },
+          yTr: { beginAtZero: true, suggestedMax: maxTr, position: "right", grid: { drawOnChartArea: false }, ticks: { precision: 0, color: "#c2410c" } }
         },
         plugins: { legend: { display: true, position: "bottom" } }
       }
@@ -4224,14 +4313,14 @@ function abrirPopupGrafico(tipo) {
     subEl.textContent = `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del día) • ${mesSel === "TODOS" ? "Todo el periodo" : mesSel}`;
     bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
     popupChartInstances.push(
-      crearGraficoCongregacionesVsCentral("popup-chart-single", null, "Central (del día)", labels, evangCongSeries, centralEvangDia, "#1e3a8a", "rgba(30, 58, 138, 0.14)")
+      crearGraficoCongregacionesVsCentral("popup-chart-single", null, "Central (del día)", labels, evangCongSeries, centralEvangDia, "#1e3a8a", "rgba(30, 58, 138, 0.14)", true)
     );
   } else if (tipo === "tratados_mes_cong") {
     tituloEl.textContent = "Tratados entregados en el mes";
     subEl.textContent = `Congregaciones (NA, LH, SJL, Belaunde) en barras apiladas vs. Central (del día) • ${mesSel === "TODOS" ? "Todo el periodo" : mesSel}`;
     bodyEl.innerHTML = `<div class="relative flex-1 w-full h-full min-h-[200px] bg-white rounded-xl border border-slate-200 p-2 sm:p-3"><canvas id="popup-chart-single"></canvas></div>`;
     popupChartInstances.push(
-      crearGraficoCongregacionesVsCentral("popup-chart-single", null, "Central (del día)", labels, tratadosCongSeries, centralTratadosDia, "#1e3a8a", "rgba(30, 58, 138, 0.14)")
+      crearGraficoCongregacionesVsCentral("popup-chart-single", null, "Central (del día)", labels, tratadosCongSeries, centralTratadosDia, "#1e3a8a", "rgba(30, 58, 138, 0.14)", true)
     );
   }
 
