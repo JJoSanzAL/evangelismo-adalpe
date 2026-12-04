@@ -2195,6 +2195,55 @@ function renderDashboard() {
         apoyoOmWrap.classList.remove("flex");
       }
     }
+  } else if (obra === "TODAS" && t1StdEl && t1FootStdEl && t1ObraMesEl) {
+    t1StdEl.classList.add("hidden");
+    t1FootStdEl.classList.add("hidden");
+    t1ObraMesEl.classList.remove("hidden");
+    t1ObraMesEl.classList.add("flex");
+
+    const totalPresentesAdalpe = totalHermanosEnCampo > 0 ? totalHermanosEnCampo : presEfectivos;
+    const pctAdalpeAnillo = denominadorT1 > 0
+      ? Math.round((totalPresentesAdalpe / denominadorT1) * 100)
+      : pctEnFuncionTotalMes;
+
+    document.getElementById("kpi-presentes-om").textContent = totalPresentesAdalpe;
+
+    const flechaStd = document.getElementById("flecha-asistencia");
+    const flechaOm = document.getElementById("flecha-asistencia-om");
+    if (flechaStd && flechaOm) {
+      flechaOm.textContent = flechaStd.textContent;
+      flechaOm.className = flechaStd.className;
+    }
+
+    const pctClamped = Math.max(0, Math.min(100, pctAdalpeAnillo));
+    const ringEl = document.getElementById("kpi-ring-om");
+    if (ringEl) {
+      const circunferencia = 2 * Math.PI * 34;
+      const offset = circunferencia * (1 - pctClamped / 100);
+      ringEl.setAttribute("stroke-dasharray", circunferencia.toFixed(2));
+      ringEl.setAttribute("stroke-dashoffset", offset.toFixed(2));
+    }
+
+    document.getElementById("kpi-pct-om").textContent = `${pctAdalpeAnillo}%`;
+    document.getElementById("kpi-frac-om").textContent = `${totalPresentesAdalpe}/${denominadorT1}`;
+    document.getElementById("kpi-just-om").textContent = just;
+    document.getElementById("kpi-injust-om").textContent = inj;
+    document.getElementById("kpi-visitas-om").textContent = vis;
+
+    const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
+    if (apoyoOmWrap) {
+      if (resumenApoyoAdalpe.lineas.length > 0) {
+        apoyoOmWrap.innerHTML = resumenApoyoAdalpe.lineas.map(l => `
+          <div class="whitespace-nowrap font-bold text-teal-900">${l}</div>
+        `).join("");
+        apoyoOmWrap.classList.remove("hidden");
+        apoyoOmWrap.classList.add("flex");
+      } else {
+        apoyoOmWrap.innerHTML = "";
+        apoyoOmWrap.classList.add("hidden");
+        apoyoOmWrap.classList.remove("flex");
+      }
+    }
   } else {
     if (t1ObraMesEl) {
       t1ObraMesEl.classList.add("hidden");
