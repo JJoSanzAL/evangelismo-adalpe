@@ -12,23 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-  <link rel="stylesheet" href="styles.css?v=5" />
-  <style>
-  .flatpickr-calendar .flatpickr-day {
-    color: #1e293b;
-    font-weight: 600;
-  }
-  .flatpickr-calendar .flatpickr-day.flatpickr-disabled,
-  .flatpickr-calendar .flatpickr-day.flatpickr-disabled:hover {
-    color: #475569;
-    opacity: 0.72;
-  }
-  .flatpickr-calendar .flatpickr-day.prevMonthDay,
-  .flatpickr-calendar .flatpickr-day.nextMonthDay {
-    color: #64748b;
-    opacity: 0.55;
-  }
-</style>
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body class="text-slate-800">
 
@@ -63,15 +47,13 @@
     id="btn-exit-pres"
     type="button"
     onclick="togglePresentacion()"
-    style="display: none; position: fixed; top: 1rem; right: 1rem; z-index: 9999;"
-    class="bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-full shadow-xl border border-white/30">
+    class="btn-exit-presentation bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-full shadow-xl border border-white/30">
     ✕ Salir de Presentación
   </button>
 
   <header
     id="main-header"
-    class="app-header text-white px-3.5 sm:px-6 py-2.5 sm:py-3.5 shadow-md"
-    style="background: linear-gradient(135deg, #0b3b1e 0%, #072613 100%); color: #ffffff;">
+    class="app-header text-white px-3.5 sm:px-6 py-2.5 sm:py-3.5 shadow-md">
     <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4">
       <div class="flex flex-row sm:flex-col items-center gap-2.5 sm:gap-1 shrink-0">
         <img
@@ -93,28 +75,26 @@
         <button
           type="button"
           onclick="cargarDatos()"
-          style="background-color: rgba(255,255,255,0.18); color: #ffffff;"
-          class="flex-1 sm:flex-none hover:opacity-90 border border-white/35 text-[11px] sm:text-xs px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg font-semibold transition shadow-sm whitespace-nowrap">
+          class="header-action-btn flex-1 sm:flex-none hover:opacity-90 border border-white/35 text-[11px] sm:text-xs px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg font-semibold transition shadow-sm whitespace-nowrap">
           Actualizar Datos
         </button>
         <button
           type="button"
           onclick="togglePresentacion()"
-          style="background-color: rgba(255,255,255,0.18); color: #ffffff;"
-          class="flex-1 sm:flex-none hover:opacity-90 border border-white/35 text-[11px] sm:text-xs px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg font-bold transition shadow whitespace-nowrap">
+          class="header-action-btn flex-1 sm:flex-none hover:opacity-90 border border-white/35 text-[11px] sm:text-xs px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg font-bold transition shadow whitespace-nowrap">
           Modo Presentación
         </button>
       </div>
     </div>
   </header>
 
-  <nav id="main-nav" class="app-nav bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-5 overflow-x-auto text-sm">
-      <button type="button" onclick="cambiarTab('dashboard')" id="tab-dashboard" class="py-3.5 tab-active whitespace-nowrap">1. Dashboard y Gráficos</button>
-      <button type="button" onclick="cambiarTab('asistencia')" id="tab-asistencia" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">2. Tomar Asistencia (Viernes)</button>
-      <button type="button" onclick="cambiarTab('cuotas')" id="tab-cuotas" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">3. Cuotas (S/ 2.00)</button>
-      <button type="button" onclick="cambiarTab('matriculados')" id="tab-matriculados" class="py-3.5 text-slate-600 hover:text-emerald-800 whitespace-nowrap">4. Matriculados</button>
-      <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="py-3.5 text-slate-600 hover:text-amber-700 whitespace-nowrap flex items-center gap-1.5">
+  <nav id="main-nav" class="app-nav bg-white border-b border-slate-200 sticky top-0 z-30 py-2.5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-2 overflow-x-auto text-xs sm:text-sm">
+      <button type="button" onclick="cambiarTab('dashboard')" id="tab-dashboard" class="nav-pill-btn nav-pill-active px-3.5 py-2 rounded-lg font-bold border border-emerald-800 bg-emerald-800 text-white shadow-sm transition whitespace-nowrap">1. Dashboard y Gráficos</button>
+      <button type="button" onclick="cambiarTab('asistencia')" id="tab-asistencia" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-900 transition whitespace-nowrap">2. Tomar Asistencia (Viernes)</button>
+      <button type="button" onclick="cambiarTab('cuotas')" id="tab-cuotas" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-900 transition whitespace-nowrap">3. Cuotas (S/ 2.00)</button>
+      <button type="button" onclick="cambiarTab('matriculados')" id="tab-matriculados" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-900 transition whitespace-nowrap">4. Matriculados</button>
+      <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-900 transition whitespace-nowrap flex items-center gap-1.5">
         <span>5. Candidatos</span>
         <span id="badge-count-candidatos" class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
       </button>
@@ -525,14 +505,12 @@
 
   <div
     id="floating-dock"
-    class="floating-dock"
-    style="display: none; position: fixed; right: 0.35rem; top: 50%; transform: translateY(-50%); z-index: 900; flex-direction: column; gap: 0.75rem; align-items: center;">
+    class="floating-dock">
     <button
       type="button"
       id="dock-tab-resumen"
       onclick="togglePanelFlotante('resumen')"
-      style="background-color: #1d4ed8; color: #ffffff; writing-mode: vertical-rl;"
-      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-blue-200/80 hover:bg-blue-800 hover:scale-105 active:scale-95 transition cursor-pointer"
+      class="dock-tab dock-tab-resumen"
       title="Abrir Resumen Semanal">
       Resumen
     </button>
@@ -540,8 +518,7 @@
       type="button"
       id="dock-tab-curso"
       onclick="togglePanelFlotante('curso')"
-      style="background-color: #dc2626; color: #ffffff; writing-mode: vertical-rl;"
-      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-red-200/80 hover:bg-red-700 hover:scale-105 active:scale-95 transition cursor-pointer"
+      class="dock-tab dock-tab-curso"
       title="Abrir Hermanos en Curso">
       Curso
     </button>
@@ -549,14 +526,13 @@
       type="button"
       id="dock-tab-multas"
       onclick="togglePanelFlotante('multas')"
-      style="background-color: #b45309; color: #ffffff; writing-mode: vertical-rl;"
-      class="dock-tab px-2 py-3 rounded-xl font-bold text-xs tracking-wider shadow-lg border-2 border-amber-200/80 hover:bg-amber-800 hover:scale-105 active:scale-95 transition cursor-pointer"
+      class="dock-tab dock-tab-multas"
       title="Abrir Multas por Polo">
       Multas
     </button>
   </div>
 
-  <aside id="panel-resumen" class="floating-drawer hidden" aria-label="Resumen Semanal" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+  <aside id="panel-resumen" class="floating-drawer hidden" aria-label="Resumen Semanal">
     <div class="bg-blue-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-xs font-bold tracking-wide">Resumen Semanal</span>
@@ -577,7 +553,7 @@
     </div>
   </aside>
 
-  <aside id="panel-curso" class="floating-drawer hidden" aria-label="Hermanos en curso de evangelismo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+  <aside id="panel-curso" class="floating-drawer hidden" aria-label="Hermanos en curso de evangelismo">
     <div class="bg-red-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
@@ -593,7 +569,7 @@
     </div>
   </aside>
 
-  <aside id="panel-multas" class="floating-drawer hidden" aria-label="Multas por Polo" style="position: fixed; right: 2.35rem; top: 50%; transform: translateY(-50%); z-index: 950;">
+  <aside id="panel-multas" class="floating-drawer hidden" aria-label="Multas por Polo">
     <div class="bg-amber-700 text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-xs font-bold tracking-wide">Multas Polo (S/ 1)</span>
@@ -607,56 +583,6 @@
       <p class="text-slate-500 text-center py-2">Sin multas pendientes.</p>
     </div>
   </aside>
-
-  
-  <style>
-    #grafico-popup-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 9990;
-      background: rgba(15, 23, 42, 0.82);
-      backdrop-filter: blur(3px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-    }
-    #grafico-popup-backdrop.is-open {
-      display: flex;
-    }
-    #grafico-popup-card {
-      position: relative;
-      background: #ffffff;
-      border-radius: 16px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
-      width: min(94vw, 1240px);
-      height: min(72vh, 560px);
-      max-height: 76vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: transform 0.22s ease;
-    }
-    @media (min-width: 768px) {
-      #grafico-popup-body {
-        font-size: 13px;
-      }
-    }
-    @media (max-width: 767px) and (orientation: portrait) {
-      #grafico-popup-card.auto-landscape-mobile {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        width: calc(100dvh - 20px);
-        height: calc(100dvw - 20px);
-        max-width: none;
-        max-height: none;
-        transform: translate(-50%, -50%) rotate(90deg);
-        transform-origin: center center;
-        border-radius: 14px;
-      }
-    }
-  </style>
 
   <div id="grafico-popup-backdrop" role="dialog" aria-modal="true" aria-labelledby="grafico-popup-titulo" onclick="if(event.target===this) cerrarPopupGrafico()">
     <div id="grafico-popup-card">
@@ -678,6 +604,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
