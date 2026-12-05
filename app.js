@@ -513,8 +513,11 @@ function procesarDatosRecibidos(data, errEl) {
   DB = normalizarDB(data);
   document.getElementById("login-screen").classList.add("hidden");
   const dockEl = document.getElementById("floating-dock");
-  if (dockEl && !document.body.classList.contains("presentation-mode")) {
-    dockEl.style.display = "flex";
+  if (dockEl) {
+    dockEl.classList.add("is-visible");
+    if (!document.body.classList.contains("presentation-mode")) {
+      dockEl.style.display = "";
+    }
   }
   try {
     inicializarFiltros();
@@ -713,16 +716,27 @@ function enviarAccion(payload) {
    4. NAVEGACIÓN, PRESENTACIÓN Y VENTANAS FLOTANTES
    ========================================================= */
 function cambiarTab(tab) {
+  const activeClasses = ["nav-pill-active", "font-bold", "border-emerald-800", "bg-emerald-800", "text-white", "shadow-sm"];
+  const inactiveClasses = ["font-semibold", "border-slate-200", "bg-slate-50", "text-slate-700"];
+
   ["dashboard", "asistencia", "cuotas", "matriculados", "candidatos"].forEach(t => {
     const viewEl = document.getElementById(`view-${t}`);
     const tabEl = document.getElementById(`tab-${t}`);
     if (viewEl) viewEl.classList.add("hidden");
-    if (tabEl) tabEl.classList.remove("tab-active");
+    if (tabEl) {
+      tabEl.classList.remove("tab-active", ...activeClasses);
+      tabEl.classList.add(...inactiveClasses);
+    }
   });
+
   const targetView = document.getElementById(`view-${tab}`);
   const targetTab = document.getElementById(`tab-${tab}`);
   if (targetView) targetView.classList.remove("hidden");
-  if (targetTab) targetTab.classList.add("tab-active");
+  if (targetTab) {
+    targetTab.classList.remove(...inactiveClasses);
+    targetTab.classList.add(...activeClasses);
+  }
+
   if (tab === "candidatos") renderCandidatos();
   if (tab === "matriculados") renderMatriculados();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -749,7 +763,10 @@ function togglePresentacion() {
     if (headerEl) headerEl.style.display = "";
     if (navEl) navEl.style.display = "";
     const loginOculto = document.getElementById("login-screen").classList.contains("hidden");
-    if (dockEl) dockEl.style.display = loginOculto ? "flex" : "none";
+    if (dockEl) {
+      dockEl.classList.toggle("is-visible", loginOculto);
+      dockEl.style.display = "";
+    }
     if (exitBtn) exitBtn.style.display = "none";
   }
 }
