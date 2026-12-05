@@ -4,16 +4,20 @@
 :root {
   --color-primario: #1b7a43;
   --color-primario-oscuro: #135830;
+  --color-header-inicio: #0b3b1e;
+  --color-header-fin: #072613;
   --color-fondo: #f1f5f9;
   --color-texto: #1e293b;
   --color-tab-resumen: #1d4ed8;
   --color-tab-resumen-hover: #1e40af;
   --color-tab-curso: #dc2626;
   --color-tab-curso-hover: #b91c1c;
+  --color-tab-multas: #b45309;
+  --color-tab-multas-hover: #92400e;
 }
 
 /* =========================================================
-   BASE Y NAVEGACIÓN
+   BASE, CABECERA Y NAVEGACIÓN
    ========================================================= */
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -24,8 +28,17 @@ body {
 }
 
 .app-header {
-  background: linear-gradient(135deg, var(--color-primario) 0%, var(--color-primario-oscuro) 100%);
+  background: linear-gradient(135deg, var(--color-header-inicio) 0%, var(--color-header-fin) 100%);
   color: #ffffff;
+}
+
+.header-action-btn {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.header-action-btn:hover {
+  background-color: rgba(255, 255, 255, 0.26);
 }
 
 .tab-active {
@@ -37,6 +50,14 @@ body {
 /* =========================================================
    MODO PRESENTACIÓN
    ========================================================= */
+.btn-exit-presentation {
+  display: none;
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 9999;
+}
+
 body.presentation-mode .app-header,
 body.presentation-mode .app-nav,
 body.presentation-mode .floating-dock,
@@ -44,7 +65,8 @@ body.presentation-mode .floating-drawer {
   display: none !important;
 }
 
-body.presentation-mode #btn-exit-pres {
+body.presentation-mode #btn-exit-pres,
+body.presentation-mode .btn-exit-presentation {
   display: inline-flex !important;
   align-items: center;
   gap: 0.35rem;
@@ -53,6 +75,11 @@ body.presentation-mode #btn-exit-pres {
 /* =========================================================
    CALENDARIO FLATPICKR (SOLO VIERNES ACTIVOS)
    ========================================================= */
+.flatpickr-calendar .flatpickr-day {
+  color: #1e293b;
+  font-weight: 600;
+}
+
 .flatpickr-day:not(.flatpickr-disabled) {
   font-weight: 700;
   color: var(--color-primario-oscuro);
@@ -64,35 +91,47 @@ body.presentation-mode #btn-exit-pres {
   color: #ffffff !important;
 }
 
+.flatpickr-calendar .flatpickr-day.flatpickr-disabled,
+.flatpickr-calendar .flatpickr-day.flatpickr-disabled:hover {
+  color: #475569;
+  opacity: 0.72;
+}
+
+.flatpickr-calendar .flatpickr-day.prevMonthDay,
+.flatpickr-calendar .flatpickr-day.nextMonthDay {
+  color: #64748b;
+  opacity: 0.55;
+}
+
 /* =========================================================
    BOTONES LATERALES FLOTANTES (ALTURA MEDIA)
    ========================================================= */
 .floating-dock {
+  display: none;
   position: fixed;
-  right: 0;
+  right: 0.35rem;
   top: 50%;
   transform: translateY(-50%);
   z-index: 900;
-  display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.floating-dock.is-visible {
+  display: flex;
 }
 
 .dock-tab {
   writing-mode: vertical-rl;
   text-orientation: mixed;
   color: #ffffff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  padding: 14px 8px;
-  border-top-left-radius: 12px;
-  border-bottom-left-radius: 12px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-right: none;
-  box-shadow: -4px 4px 14px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.75rem 0.5rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.25), 0 4px 6px -4px rgba(15, 23, 42, 0.2);
   cursor: pointer;
   transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
   user-select: none;
@@ -100,16 +139,16 @@ body.presentation-mode #btn-exit-pres {
 }
 
 .dock-tab:hover {
-  transform: translateX(-3px);
-  box-shadow: -6px 6px 18px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: scale(1.05);
 }
 
 .dock-tab:active {
-  transform: translateX(-1px) scale(0.98);
+  transform: scale(0.95);
 }
 
 .dock-tab-resumen {
   background-color: var(--color-tab-resumen);
+  border: 2px solid rgba(191, 219, 254, 0.8);
 }
 
 .dock-tab-resumen:hover {
@@ -118,10 +157,20 @@ body.presentation-mode #btn-exit-pres {
 
 .dock-tab-curso {
   background-color: var(--color-tab-curso);
+  border: 2px solid rgba(254, 202, 202, 0.8);
 }
 
 .dock-tab-curso:hover {
   background-color: var(--color-tab-curso-hover);
+}
+
+.dock-tab-multas {
+  background-color: var(--color-tab-multas);
+  border: 2px solid rgba(253, 230, 138, 0.8);
+}
+
+.dock-tab-multas:hover {
+  background-color: var(--color-tab-multas-hover);
 }
 
 /* =========================================================
@@ -129,7 +178,7 @@ body.presentation-mode #btn-exit-pres {
    ========================================================= */
 .floating-drawer {
   position: fixed;
-  right: 2.55rem;
+  right: 2.35rem;
   top: 50%;
   transform: translateY(-50%);
   width: min(21rem, calc(100vw - 3.2rem));
@@ -139,4 +188,58 @@ body.presentation-mode #btn-exit-pres {
   border: 1px solid #cbd5e1;
   z-index: 950;
   overflow: hidden;
+}
+
+/* =========================================================
+   POP-UP AMPLIADO DE GRÁFICOS (ESCRITORIO Y MÓVIL)
+   ========================================================= */
+#grafico-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(3px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+#grafico-popup-backdrop.is-open {
+  display: flex;
+}
+
+#grafico-popup-card {
+  position: relative;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+  width: min(94vw, 1240px);
+  height: min(72vh, 560px);
+  max-height: 76vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.22s ease;
+}
+
+@media (min-width: 768px) {
+  #grafico-popup-body {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  #grafico-popup-card.auto-landscape-mobile {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: calc(100dvh - 20px);
+    height: calc(100dvw - 20px);
+    max-width: none;
+    max-height: none;
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center center;
+    border-radius: 14px;
+  }
 }
