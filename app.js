@@ -4118,6 +4118,9 @@ function crearGraficoTratadosBarrasYEvangLinea(canvasId, instanceRef, labelsArr,
 
 function renderizarGraficosCongregacionesVsCentral() {
   const mesSel = document.getElementById("filtro-mes")?.value || "TODOS";
+  if (!document.getElementById("chart-evang-mes-cong") || !document.getElementById("chart-tratados-mes-cong")) {
+    return;
+  }
 
   const registrosBase = (DB.evangelismo || []).filter(r => {
     const m = mesClave(r.Anio_Mes, r.Fecha);
