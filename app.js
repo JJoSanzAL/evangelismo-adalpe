@@ -2909,11 +2909,13 @@ function renderListaAsistencia() {
     const sedeActual = st.sedeAsistencia || sedeBase;
     const opcionesSede = OBRAS.includes(sedeBase) ? OBRAS : [sedeBase, ...OBRAS];
 
-    let controlesHtml = "";
+let controlesHtml = "";
 
-    if (bloqueadoMes) {
+    if (bloqueado) {
       const partesBloqueo = [];
-      if (st.codigo === 1) {
+      if (bloqueadoHermano) {
+        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300">En Curso</span>`);
+      } else if (st.codigo === 1) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white">Presente</span>`);
       } else if (st.codigo === 2) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-500 text-white">Justif.</span>`);
@@ -2921,19 +2923,17 @@ function renderListaAsistencia() {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-600 text-white">Injust.</span>`);
       } else if (st.suspension) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">${st.suspension}</span>`);
-      } else if (bloqueadoHermano) {
-        partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-red-100 text-red-800 border border-red-300">En Curso</span>`);
       } else {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-400">Sin registro</span>`);
       }
 
-      if (st.sinPolo) {
+      if (!bloqueadoHermano && st.sinPolo) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">Sin polo</span>`);
       }
-      if (esPresente && st.enVan) {
+      if (!bloqueadoHermano && esPresente && st.enVan) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">Van</span>`);
       }
-      if (esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
+      if (!bloqueadoHermano && esPresente && sedeActual && normalizarObraTexto(sedeActual) !== normalizarObraTexto(sedeBase)) {
         partesBloqueo.push(`<span class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">Sede: ${sedeActual}</span>`);
       }
 
