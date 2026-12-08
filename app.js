@@ -4708,3 +4708,77 @@ function abrirPopupGrafico(tipo) {
     popupChartsInstances.push(ch);
   }
 }
+
+/* =========================================================
+   12. SINCRONIZACIÓN DE BARRA INFERIOR (SOLO CELULAR < 768px)
+   ========================================================= */
+function sincronizarBarraMovil() {
+  const loginOculto = !document.getElementById("login-screen")?.classList.contains("hidden");
+  const enPresentacion = document.body.classList.contains("presentation-mode");
+  const mobileDock = document.getElementById("mobile-bottom-dock");
+
+  const mostrar = !loginOculto && !enPresentacion;
+  document.body.classList.toggle("has-mobile-bottom-bar", mostrar);
+
+  if (mobileDock) {
+    mobileDock.classList.toggle("hidden", !mostrar);
+    mobileDock.classList.toggle("flex", mostrar);
+  }
+
+  const countClases = document.getElementById("badge-count-clases")?.textContent ?? "0";
+  const countMultas = document.getElementById("badge-count-multas")?.textContent ?? "0";
+  const mBadgeClases = document.getElementById("mobile-badge-count-clases");
+  const mBadgeMultas = document.getElementById("mobile-badge-count-multas");
+
+  if (mBadgeClases) mBadgeClases.textContent = countClases;
+  if (mBadgeMultas) mBadgeMultas.textContent = countMultas;
+
+  const btnGuardarTop = document.getElementById("btn-guardar-asis");
+  const btnGuardarMob = document.getElementById("mobile-btn-guardar-asis");
+  if (btnGuardarTop && btnGuardarMob) {
+    const deshabilitado = Boolean(btnGuardarTop.disabled);
+    btnGuardarMob.disabled = deshabilitado;
+    btnGuardarMob.classList.toggle("opacity-50", deshabilitado);
+    btnGuardarMob.classList.toggle("cursor-not-allowed", deshabilitado);
+  }
+}
+
+if (typeof procesarDatosRecibidos === "function") {
+  const _procesarDatosOriginal = procesarDatosRecibidos;
+  procesarDatosRecibidos = function(data, errEl) {
+    _procesarDatosOriginal(data, errEl);
+    sincronizarBarraMovil();
+  };
+}
+
+if (typeof renderWidgetClases === "function") {
+  const _renderWidgetClasesOriginal = renderWidgetClases;
+  renderWidgetClases = function() {
+    _renderWidgetClasesOriginal();
+    sincronizarBarraMovil();
+  };
+}
+
+if (typeof renderWidgetMultas === "function") {
+  const _renderWidgetMultasOriginal = renderWidgetMultas;
+  renderWidgetMultas = function() {
+    _renderWidgetMultasOriginal();
+    sincronizarBarraMovil();
+  };
+}
+
+if (typeof aplicarEstadoBloqueoMesFormulario === "function") {
+  const _aplicarBloqueoMesOriginal = aplicarEstadoBloqueoMesFormulario;
+  aplicarEstadoBloqueoMesFormulario = function(bloqueadoMes, fecha) {
+    _aplicarBloqueoMesOriginal(bloqueadoMes, fecha);
+    sincronizarBarraMovil();
+  };
+}
+
+if (typeof togglePresentacion === "function") {
+  const _togglePresentacionOriginal = togglePresentacion;
+  togglePresentacion = function() {
+    _togglePresentacionOriginal();
+    sincronizarBarraMovil();
+  };
+}
