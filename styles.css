@@ -256,3 +256,10 @@ body.presentation-mode .btn-exit-presentation {
     display: none !important;
   }
 }
+
+/* Recuadros de filtros/controles fijos al hacer scroll en 2. Tomar Asistencia */
+.asis-panel-fijo {
+  position: sticky;
+  top: 12px;
+  z-index: 25;
+}
