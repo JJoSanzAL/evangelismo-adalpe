@@ -605,6 +605,54 @@
     </div>
   </div>
 
+  <!-- Barra flotante inferior SOLO PARA CELULAR -->
+<div id="mobile-bottom-dock"
+  class="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-2.5 bg-white/95 backdrop-blur border border-slate-200/90 shadow-xl rounded-2xl px-3 py-2">
+
+  <!-- Resumen (Azul) -->
+  <button type="button"
+    onclick="togglePanelFlotante('resumen')"
+    title="Resumen semanal"
+    aria-label="Resumen semanal"
+    class="relative w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-sm flex items-center justify-center text-lg transition">
+    <span>📊</span>
+    <span id="mobile-badge-fecha-resumen"
+      class="hidden"></span>
+  </button>
+
+  <!-- Curso (Rojo) -->
+  <button type="button"
+    onclick="togglePanelFlotante('curso')"
+    title="En curso"
+    aria-label="En curso"
+    class="relative w-11 h-11 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white shadow-sm flex items-center justify-center text-lg transition">
+    <span>🎓</span>
+    <span id="mobile-badge-count-clases"
+      class="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center border border-white">0</span>
+  </button>
+
+  <!-- Multas (Ámbar / Naranja oscuro) -->
+  <button type="button"
+    onclick="togglePanelFlotante('multas')"
+    title="Multas por polo"
+    aria-label="Multas por polo"
+    class="relative w-11 h-11 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white shadow-sm flex items-center justify-center text-lg transition">
+    <span>🏷️</span>
+    <span id="mobile-badge-count-multas"
+      class="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center border border-white">0</span>
+  </button>
+
+  <!-- Guardar asistencia (solo ícono universal de disquete, sin palabra) -->
+  <button type="button"
+    id="mobile-btn-guardar-asis"
+    onclick="guardarSoloAsistencia()"
+    title="Guardar asistencia"
+    aria-label="Guardar asistencia"
+    class="w-11 h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white shadow-sm flex items-center justify-center text-lg transition">
+    <span>💾</span>
+  </button>
+</div>
+  
   <script src="app.js?v=23"></script>
 </body>
 </html>
