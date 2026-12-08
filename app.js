@@ -4732,15 +4732,6 @@ function sincronizarBarraMovil() {
 
   if (mBadgeClases) mBadgeClases.textContent = countClases;
   if (mBadgeMultas) mBadgeMultas.textContent = countMultas;
-
-  const btnGuardarTop = document.getElementById("btn-guardar-asis");
-  const btnGuardarMob = document.getElementById("mobile-btn-guardar-asis");
-  if (btnGuardarTop && btnGuardarMob) {
-    const deshabilitado = Boolean(btnGuardarTop.disabled);
-    btnGuardarMob.disabled = deshabilitado;
-    btnGuardarMob.classList.toggle("opacity-50", deshabilitado);
-    btnGuardarMob.classList.toggle("cursor-not-allowed", deshabilitado);
-  }
 }
 
 if (typeof procesarDatosRecibidos === "function") {
@@ -4780,5 +4771,133 @@ if (typeof togglePresentacion === "function") {
   togglePresentacion = function() {
     _togglePresentacionOriginal();
     sincronizarBarraMovil();
+  };
+}
+
+/* =========================================================
+   SUBPESTAÑAS TRATADOS / ASISTENCIA + CONTROLES FIJOS
+   ========================================================= */
+let subpestanaAsistenciaActiva = "asistencia";
+let filtroNombreAsistencia = "";
+
+function normalizarBusquedaTexto(txt) {
+  return String(txt || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+function cambiarSubpestanaAsistencia(tab) {
+  subpestanaAsistenciaActiva = tab === "tratados" ? "tratados" : "asistencia";
+
+  const panelTratados = document.getElementById("subview-asis-tratados");
+  const panelLista = document.getElementById("subview-asis-lista");
+  const btnTratados = document.getElementById("subtab-asis-tratados");
+  const btnLista = document.getElementById("subtab-asis-lista");
+
+  const esTratados = subpestanaAsistenciaActiva === "tratados";
+
+  if (panelTratados) panelTratados.classList.toggle("hidden", !esTratados);
+  if (panelLista) panelLista.classList.toggle("hidden", esTratados);
+
+  if (btnTratados) {
+    btnTratados.className = esTratados
+      ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
+      : "px-3.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
+  }
+
+  if (btnLista) {
+    btnLista.className = !esTratados
+      ? "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition"
+      : "px-3.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm transition";
+  }
+sincronizarControlesAsistencia();
+}
+
+function sincronizarFiltroObraDesdeTratados(nuevaObra) {
+  const obraAsis = document.getElementById("asis-filtro-obra");
+  if (obraAsis && obraAsis.value !== nuevaObra) {
+    obraAsis.value = nuevaObra;
+  }
+  if (typeof renderListaAsistencia === "function") {
+    renderListaAsistencia();
+  }
+}
+
+function cambiarObraDesdeAsistencia(nuevaObra) {
+  const obraTratados = document.getElementById("reg-obra");
+  if (obraTratados && obraTratados.value !== nuevaObra) {
+    obraTratados.value = nuevaObra;
+  }
+  if (typeof renderListaAsistencia === "function") {
+    renderListaAsistencia();
+  }
+}
+
+function abrirSelectorFechaDesdeAsistencia() {
+  if (typeof pickerViernes !== "undefined" && pickerViernes && typeof pickerViernes.open === "function") {
+    pickerViernes.open();
+    return;
+  }
+  const fechaInp = document.getElementById("reg-fecha");
+  if (fechaInp) fechaInp.focus();
+}
+
+function setFiltroNombreAsistencia(valor) {
+  filtroNombreAsistencia = String(valor || "");
+  if (typeof renderListaAsistencia === "function") {
+    renderListaAsistencia();
+  }
+}
+
+function sincronizarControlesAsistencia() {
+  const obraTratados = document.getElementById("reg-obra");
+  const obraAsis = document.getElementById("asis-filtro-obra");
+  if (obraTratados && obraAsis && obraAsis.value !== obraTratados.value) {
+    obraAsis.value = obraTratados.value;
+  }
+
+  const fechaInp = document.getElementById("reg-fecha");
+  const fechaDisplay = document.getElementById("asis-fecha-display");
+  if (fechaInp && fechaDisplay) {
+    const fIso = typeof claveFecha === "function" ? claveFecha(fechaInp.value) : fechaInp.value;
+    fechaDisplay.textContent = (fIso && typeof fechaSlashDMA === "function") ? fechaSlashDMA(fIso) : (fechaInp.value || "—");
+  }
+
+  const btnTop = document.getElementById("btn-guardar-asis");
+  const btnIcono = document.getElementById("asis-btn-guardar-icono");
+  if (btnTop && btnIcono) {
+    btnIcono.disabled = Boolean(btnTop.disabled);
+    btnIcono.classList.toggle("opacity-50", Boolean(btnTop.disabled));
+    btnIcono.classList.toggle("cursor-not-allowed", Boolean(btnTop.disabled));
+  }
+}
+
+if (typeof renderListaAsistencia === "function") {
+  const _renderListaAsisBase = renderListaAsistencia;
+  renderListaAsistencia = function() {
+    _renderListaAsisBase();
+    const q = normalizarBusquedaTexto(filtroNombreAsistencia);
+    const container = document.getElementById("lista-asistencia-body");
+    if (container) {
+      Array.from(container.children).forEach(card => {
+        if (!q) {
+          card.style.display = "";
+        } else {
+          const txt = normalizarBusquedaTexto(card.textContent);
+          card.style.display = txt.includes(q) ? "" : "none";
+        }
+      });
+    }
+    sincronizarControlesAsistencia();
+  };
+}
+
+if (typeof cargarFormularioFecha === "function") {
+  const _cargarFormFechaBase = cargarFormularioFecha;
+  cargarFormularioFecha = function() {
+    _cargarFormFechaBase();
+    sincronizarControlesAsistencia();
   };
 }
