@@ -263,3 +263,25 @@ body.presentation-mode .btn-exit-presentation {
   top: 12px;
   z-index: 25;
 }
+
+@media (min-width: 768px) {
+  /* Barra de asistencia visible debajo de la barra principal de pestañas */
+  #view-asistencia .asis-panel-fijo {
+    position: sticky;
+    top: 54px;
+    z-index: 20;
+  }
+
+  /* Cabecera de tabla de Cuotas (Hermano, 01..12, Pagado, Debe) fija en PC */
+  #view-cuotas thead th {
+    position: sticky;
+    top: 205px;
+    background-color: #1e293b;
+    z-index: 15;
+  }
+
+  #view-cuotas thead th:first-child {
+    left: 0;
+    z-index: 16;
+  }
+}
