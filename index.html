@@ -209,6 +209,30 @@
       </div>
     </div>
 
+    <!-- DISEÑO DETALLADO (2 FILAS): VISTAS FILTRADAS SIN DONUT NI PORCENTAJES -->
+    <div id="t1-layout-detallado" class="hidden mt-1.5 space-y-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-2">
+          <p class="text-[11px] font-bold uppercase text-emerald-900">Asistencia efectiva</p>
+          <p id="t1-det-asistencia-ef" class="text-xl font-black text-emerald-800 leading-tight">0</p>
+          <p id="t1-det-faltas-sub" class="text-[11px] text-slate-600">Just: 0 · Injust: 0 · No salieron: 0</p>
+        </div>
+        <div class="bg-teal-50/70 border border-teal-200/80 rounded-lg px-3 py-2">
+          <p class="text-[11px] font-bold uppercase text-teal-900">Apoyos que llegan</p>
+          <p id="t1-det-apoyos-llegan" class="text-xl font-black text-teal-800 leading-tight">0</p>
+          <p id="t1-det-apoyos-sub" class="text-[11px] text-slate-600 truncate">Sin apoyos que llegan</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200/90 rounded-lg px-3 py-2 text-xs">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-bold text-sky-800">Visitas: <b id="t1-det-visitas">0</b></span>
+          <span id="t1-det-salieron-wrap" class="font-bold text-amber-800">Salieron a apoyar: <b id="t1-det-salieron">0</b></span>
+        </div>
+        <span class="font-extrabold text-slate-800">Total evangelizadores: <b id="t1-det-total-evang">0</b></span>
+      </div>
+    </div>
+
     <span id="kpi-activos" class="hidden">0</span>
     <span id="kpi-en-curso-periodo" class="hidden">0</span>
     <span id="kpi-prom-semanas-curso" class="hidden">0</span>
