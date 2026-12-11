@@ -1980,6 +1980,70 @@ let habBullet = 0;
 let pctBullet = 0;
 let detalleBullet = "";
 
+function calcularSalieronApoyarEnRegistros(regsActivos, obraFiltro, matMap) {
+  const porDestino = new Map();
+  let total = 0;
+
+  (regsActivos || []).forEach(r => {
+    if (!r || parsearCodigoAsistencia(r) !== 1) return;
+    if (detectarNoSalioEnRegistro(r)) return;
+
+    const origen = obtenerOrigenRegistroAsis(r, matMap);
+    const sedeEf = obtenerSedeAsistenciaNormalizada(r);
+    const usaVan = esRegistroPresenteEnVan(r);
+    const destino = extraerDestinoVanEnRegistro(r) || sedeEf;
+
+    if (obraFiltro && obraFiltro !== "TODAS") {
+      if (origen === obraFiltro && sedeEf && sedeEf !== obraFiltro) {
+        total += 1;
+        const lbl = usaVan ? `Van → ${destino}` : destino;
+        porDestino.set(lbl, (porDestino.get(lbl) || 0) + 1);
+      }
+    } else {
+      if (origen && sedeEf && origen !== sedeEf) {
+        total += 1;
+        const lbl = usaVan ? `${origen} → ${destino} (Van)` : `${origen} → ${destino}`;
+        porDestino.set(lbl, (porDestino.get(lbl) || 0) + 1);
+      }
+    }
+  });
+
+  const detalle = Array.from(porDestino.entries()).map(([lbl, cant]) => `${cant} ${lbl}`);
+  return { total, detalle };
+}
+
+function pintarVistaDetalladaTarjeta1(datosDet) {
+  const elAsis = document.getElementById("t1-det-asistencia-ef");
+  const elFaltas = document.getElementById("t1-det-faltas-sub");
+  const elApoyos = document.getElementById("t1-det-apoyos-llegan");
+  const elApoyosSub = document.getElementById("t1-det-apoyos-sub");
+  const elVisitas = document.getElementById("t1-det-visitas");
+  const elSalieron = document.getElementById("t1-det-salieron");
+  const elSalieronWrap = document.getElementById("t1-det-salieron-wrap");
+  const elTotalEvang = document.getElementById("t1-det-total-evang");
+
+  if (elAsis) elAsis.textContent = String(datosDet.asistenciaEfectiva);
+  if (elFaltas) {
+    elFaltas.textContent = `Just: ${datosDet.just} · Injust: ${datosDet.inj} · No salieron: ${datosDet.noSalieron}`;
+  }
+  if (elApoyos) elApoyos.textContent = String(datosDet.apoyosQueLlegan);
+  if (elApoyosSub) {
+    const txtApoyos = datosDet.apoyosDetalle.length > 0
+      ? datosDet.apoyosDetalle.join(" • ")
+      : "Sin apoyos que llegan";
+    elApoyosSub.textContent = txtApoyos;
+    elApoyosSub.title = txtApoyos;
+  }
+  if (elVisitas) elVisitas.textContent = String(datosDet.visitas);
+  if (elSalieron) elSalieron.textContent = String(datosDet.salieronApoyar);
+  if (elSalieronWrap) {
+    elSalieronWrap.title = datosDet.salieronDetalle.length > 0
+      ? datosDet.salieronDetalle.join(" • ")
+      : "Ninguno salió a apoyar";
+  }
+  if (elTotalEvang) elTotalEvang.textContent = String(datosDet.totalEvangelizadores);
+}
+
 function renderDashboard() {
   const mes = document.getElementById("filtro-mes").value;
   const fecha = document.getElementById("filtro-fecha").value;
@@ -2035,10 +2099,8 @@ function renderDashboard() {
   const activos = DB.matriculados.filter(m => normalizarEstado(m.Estado) === "Activo" && (obra === "TODAS" || normalizarObraTexto(m.Obra) === obra)).length;
   const cursoMetrics = calcularMetricasCursoPeriodo(mes, fecha, obra);
 
-  const esVistaMensual = (fecha === "TODAS");
   const esModoMesTotalAdalpe = (fecha === "TODAS" && obra === "TODAS");
   const esModoMesObraEspecifica = (fecha === "TODAS" && obra !== "TODAS");
-  const esModoViernesTotalAdalpe = (fecha !== "TODAS" && obra === "TODAS");
   const resumenApoyoAdalpe = construirResumenMensualTotalAdalpe(asisKpiActivos, matMap);
 
   const noSalieronEnSede = asisKpiActivos.filter(r => {
@@ -2059,60 +2121,30 @@ function renderDashboard() {
   const efectivosPropiosSalieron = Math.max(0, presEfectivos - noSalieronPropiosEnObra);
   const efectivosEnCampoSalieron = Math.max(0, totalHermanosEnCampo - noSalieronEnSeleccion);
 
-  // En Total ADALPE no se hace distinción entre congregaciones ni se agrega/quita de más:
-  // efectivos que salieron a campo (31) y quienes no salieron (9) se mantienen limpios.
   const salidosEfectivosBase = obra === "TODAS"
     ? efectivosEnCampoSalieron
     : efectivosPropiosSalieron;
 
-  const totalEnCampoEfectivos = efectivosEnCampoSalieron;
+  const apoyosQueLlegan = obra === "TODAS"
+    ? desgloseKpi.apoyoTotal
+    : Math.max(0, totalHermanosEnCampo - noSalieronEnSede - efectivosPropiosSalieron);
 
-  const divisorHermanos = totalEnCampoEfectivos > 0 ? totalEnCampoEfectivos : salidosEfectivosBase;
+  const salidasInfo = calcularSalieronApoyarEnRegistros(asisKpiActivos, obra, matMap);
+
+  const totalEvangelizadoresVista = esModoMesTotalAdalpe
+    ? efectivosEnCampoSalieron
+    : (efectivosPropiosSalieron + apoyosQueLlegan);
+
+  // Visitas y "Salieron a apoyar" son solo informativos y no entran en el denominador de rendimientos
+  const divisorHermanos = totalEvangelizadoresVista > 0 ? totalEvangelizadoresVista : salidosEfectivosBase;
   const promEvangPorPresente = divisorHermanos > 0 ? (totEvang / divisorHermanos).toFixed(1) : "0.0";
   const promTratadosPorHermano = divisorHermanos > 0 ? (totTrat / divisorHermanos).toFixed(1) : "0.0";
 
-  const tooltipDetalleAdalpe = resumenApoyoAdalpe.lineas.length > 0
-    ? resumenApoyoAdalpe.lineas.join(" • ")
-    : "Sin movimiento de Van o apoyo entre congregaciones";
-
-  const resumenCompactoAdalpe = [];
-  if (desgloseKpi.enVan > 0) resumenCompactoAdalpe.push(`Van: ${desgloseKpi.enVan}`);
-  if (desgloseKpi.otraCongregacion > 0) resumenCompactoAdalpe.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
-  if (resumenCompactoAdalpe.length === 0 && resumenApoyoAdalpe.lineas.length > 0) {
-    resumenCompactoAdalpe.push(resumenApoyoAdalpe.lineas[0]);
-  }
-
   const apoyoBadgeEl = document.getElementById("kpi-apoyo-detalle");
   if (apoyoBadgeEl) {
-    const lineasBadge = [];
-    let tituloBadge = "";
-
-    // En vista de fecha específica + obra específica solo mostramos detalles de lo ocurrido en esa fecha/obra
-    if (!esVistaMensual && obra !== "TODAS") {
-      if (desgloseKpi.enVan > 0) lineasBadge.push(`Van: ${desgloseKpi.enVan}`);
-      if (desgloseKpi.otraCongregacion > 0) lineasBadge.push(`Apoyo cong.: ${desgloseKpi.otraCongregacion}`);
-      if (noSalieronPropiosEnObra > 0) lineasBadge.push(`No salieron: ${noSalieronPropiosEnObra}`);
-      tituloBadge = lineasBadge.join(" | ");
-    } else if (esModoViernesTotalAdalpe) {
-      if (noSalieronEnSeleccion > 0) {
-        lineasBadge.push(`No salieron: ${noSalieronEnSeleccion}`);
-        tituloBadge = `No salieron a campo: ${noSalieronEnSeleccion}`;
-      }
-    }
-
-    if (lineasBadge.length > 0) {
-      apoyoBadgeEl.innerHTML = lineasBadge.map((l, i) =>
-        i === 0
-          ? `<div>${l}</div>`
-          : `<div class="text-[11px] font-bold text-amber-800 mt-0.5">${l}</div>`
-      ).join("");
-      apoyoBadgeEl.title = tituloBadge;
-      apoyoBadgeEl.className = "text-xs font-extrabold text-teal-900 bg-teal-50/90 border border-teal-200 px-2.5 py-1 rounded-lg leading-snug";
-    } else {
-      apoyoBadgeEl.textContent = "";
-      apoyoBadgeEl.title = "";
-      apoyoBadgeEl.className = "hidden";
-    }
+    apoyoBadgeEl.textContent = "";
+    apoyoBadgeEl.title = "";
+    apoyoBadgeEl.className = "hidden";
   }
 
   const hayVanEnKpi = (fecha !== "TODAS") && (obra !== "TODAS") && (desgloseKpi.enVan > 0);
@@ -2219,9 +2251,6 @@ function renderDashboard() {
     return base > 0 ? Math.round((pVal / base) * 100) : 0;
   });
 
-  // Donut y fracción solo en vista mensual (Todas las semanas del periodo)
-  const aplicaDiagramaFraccionT1 = esVistaMensual;
-
   const sumaHabilitadosPeriodo = serieHabilitados.reduce((acc, v) => acc + (Number(v) || 0), 0);
   const habSemanaActual = (idxObjetivo >= 0 && serieHabilitados[idxObjetivo] !== undefined)
     ? (Number(serieHabilitados[idxObjetivo]) || 0)
@@ -2258,6 +2287,7 @@ function renderDashboard() {
   const t1StdEl = document.getElementById("t1-layout-standard");
   const t1FootStdEl = document.getElementById("t1-footer-standard");
   const t1ObraMesEl = document.getElementById("t1-layout-obra-mes");
+  const t1DetalladoEl = document.getElementById("t1-layout-detallado");
 
   const pintarAnilloT1 = (pctVal) => {
     const pctClamped = Math.max(0, Math.min(100, pctVal));
@@ -2272,11 +2302,14 @@ function renderDashboard() {
     document.getElementById("kpi-frac-om").textContent = `${numeradorT1}/${denominadorT1}`;
   };
 
-  if (esVistaMensual && t1StdEl && t1FootStdEl && t1ObraMesEl) {
-    t1StdEl.classList.add("hidden");
-    t1FootStdEl.classList.add("hidden");
-    t1ObraMesEl.classList.remove("hidden");
-    t1ObraMesEl.classList.add("flex");
+  if (esModoMesTotalAdalpe) {
+    if (t1StdEl) t1StdEl.classList.add("hidden");
+    if (t1FootStdEl) t1FootStdEl.classList.add("hidden");
+    if (t1DetalladoEl) t1DetalladoEl.classList.add("hidden");
+    if (t1ObraMesEl) {
+      t1ObraMesEl.classList.remove("hidden");
+      t1ObraMesEl.classList.add("flex");
+    }
 
     document.getElementById("kpi-presentes-om").textContent = numeradorT1;
 
@@ -2297,7 +2330,7 @@ function renderDashboard() {
     const noSalWrapEl = document.getElementById("kpi-nosal-om-wrap");
     const noSalNumEl = document.getElementById("kpi-nosal-om");
     if (noSalWrapEl && noSalNumEl) {
-      if (esModoMesTotalAdalpe && noSalieronEnSeleccion > 0) {
+      if (noSalieronEnSeleccion > 0) {
         noSalNumEl.textContent = noSalieronEnSeleccion;
         noSalWrapEl.classList.remove("hidden");
       } else {
@@ -2308,34 +2341,8 @@ function renderDashboard() {
 
     const apoyoOmWrap = document.getElementById("kpi-apoyo-om-wrap");
     if (apoyoOmWrap) {
-      const lineasOm = [
-        `<span class="font-bold text-sky-700">Visitas: <b id="kpi-visitas-om">${vis}</b></span>`
-      ];
-
-      if (esModoMesObraEspecifica) {
-        const detallesObraMes = construirDetalleApoyoObraEnMes(asisKpiActivos, obra, matMap, fechasKpi);
-        const congItems = detallesObraMes.filter(i => i.tipo !== "van_negativo");
-        const vanItems = detallesObraMes.filter(i => i.tipo === "van_negativo");
-        const totalCong = congItems.reduce((s, i) => s + i.cant, 0);
-        const totalVan = vanItems.reduce((s, i) => s + i.cant, 0);
-
-        if (totalCong > 0) {
-          lineasOm.push(`<span class="font-bold text-emerald-800">+ ${totalCong} congregación</span>`);
-        }
-        if (totalVan > 0) {
-          lineasOm.push(`<span class="font-bold text-red-700">- ${totalVan} Van Misionera</span>`);
-        }
-        if (noSalieronPropiosEnObra > 0) {
-          lineasOm.push(`<span class="font-bold text-amber-800">No salieron: ${noSalieronPropiosEnObra}</span>`);
-        }
-        apoyoOmWrap.title = detallesObraMes.map(i => i.texto).join(" | ") || `No salieron: ${noSalieronPropiosEnObra}`;
-      } else if (esModoMesTotalAdalpe && resumenApoyoAdalpe.lineas.length > 0) {
-        apoyoOmWrap.title = resumenApoyoAdalpe.lineas.join(" • ");
-      } else {
-        apoyoOmWrap.title = "";
-      }
-
-      apoyoOmWrap.innerHTML = lineasOm.join("");
+      apoyoOmWrap.title = resumenApoyoAdalpe.lineas.join(" • ");
+      apoyoOmWrap.innerHTML = `<span class="font-bold text-sky-700">Visitas: <b id="kpi-visitas-om">${vis}</b></span>`;
       apoyoOmWrap.classList.remove("hidden");
     }
   } else {
@@ -2343,26 +2350,33 @@ function renderDashboard() {
       t1ObraMesEl.classList.add("hidden");
       t1ObraMesEl.classList.remove("flex");
     }
-    if (t1StdEl) t1StdEl.classList.remove("hidden");
-    if (t1FootStdEl) t1FootStdEl.classList.remove("hidden");
+    if (t1StdEl) t1StdEl.classList.add("hidden");
+    if (t1FootStdEl) t1FootStdEl.classList.add("hidden");
+    if (t1DetalladoEl) t1DetalladoEl.classList.remove("hidden");
 
-    const cajaFraccionT1 = document.getElementById("kpi-resumen-fraccion-t1");
-    if (cajaFraccionT1) {
-      cajaFraccionT1.classList.add("hidden");
-      cajaFraccionT1.classList.remove("flex");
-    }
+    const apoyosDetalle = [];
+    if (desgloseKpi.enVan > 0) apoyosDetalle.push(`${desgloseKpi.enVan} Van`);
+    if (desgloseKpi.otraCongregacion > 0) apoyosDetalle.push(`${desgloseKpi.otraCongregacion} otra congregación`);
+
+    pintarVistaDetalladaTarjeta1({
+      asistenciaEfectiva: salidosEfectivosBase,
+      just,
+      inj,
+      noSalieron: obra === "TODAS" ? noSalieronEnSeleccion : noSalieronPropiosEnObra,
+      apoyosQueLlegan,
+      apoyosDetalle,
+      visitas: vis,
+      salieronApoyar: salidasInfo.total,
+      salieronDetalle: salidasInfo.detalle,
+      totalEvangelizadores: totalEvangelizadoresVista
+    });
   }
 
-  document.getElementById("kpi-presentes").textContent = salidosEfectivosBase;
+  document.getElementById("kpi-presentes").textContent = totalEvangelizadoresVista;
   const pctEl = document.getElementById("kpi-pct-asistencia");
   if (pctEl) {
-    if (aplicaDiagramaFraccionT1) {
-      pctEl.textContent = `${pctDiagramaT1}%`;
-      pctEl.classList.remove("hidden");
-    } else {
-      pctEl.textContent = "";
-      pctEl.classList.add("hidden");
-    }
+    pctEl.textContent = "";
+    pctEl.classList.add("hidden");
   }
 
   document.getElementById("kpi-evangelizados").textContent = totEvang;
