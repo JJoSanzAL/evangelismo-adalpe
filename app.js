@@ -6213,3 +6213,71 @@ if (typeof cargarFormularioFecha === "function") {
     }
   };
 })();
+
+(function initMobileNavDrawer() {
+  const MOBILE_BREAKPOINT = 768;
+
+  function isMobileViewport() {
+    return window.innerWidth < MOBILE_BREAKPOINT;
+  }
+
+  function setMobileNavOpen(open) {
+    const shouldOpen = Boolean(open) && isMobileViewport();
+    document.body.classList.toggle("mobile-nav-open", shouldOpen);
+    const btn = document.getElementById("btn-mobile-menu");
+    if (btn) {
+      btn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+    }
+  }
+
+  window.toggleMobileNav = function (forceState) {
+    if (!isMobileViewport()) {
+      setMobileNavOpen(false);
+      return;
+    }
+    const nextState = typeof forceState === "boolean"
+      ? forceState
+      : !document.body.classList.contains("mobile-nav-open");
+    setMobileNavOpen(nextState);
+  };
+
+  function wrapCambiarTabForMobile() {
+    if (typeof window.cambiarTab !== "function" || window.cambiarTab._mobileNavWrapped) {
+      return;
+    }
+    const currentCambiarTab = window.cambiarTab;
+    const wrapped = function (...args) {
+      const result = currentCambiarTab.apply(this, args);
+      if (isMobileViewport()) {
+        setMobileNavOpen(false);
+      }
+      return result;
+    };
+    wrapped._mobileNavWrapped = true;
+    window.cambiarTab = wrapped;
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const backdrop = document.getElementById("mobile-nav-backdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", () => setMobileNavOpen(false));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && document.body.classList.contains("mobile-nav-open")) {
+        setMobileNavOpen(false);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (!isMobileViewport()) {
+        setMobileNavOpen(false);
+      }
+    });
+
+    wrapCambiarTabForMobile();
+  });
+
+  // Re-asegura el cierre en móvil incluso si initModuloCollage() envuelve window.cambiarTab después
+  window.addEventListener("load", wrapCambiarTabForMobile);
+})();
