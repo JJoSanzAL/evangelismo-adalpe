@@ -285,3 +285,14 @@ body.presentation-mode .btn-exit-presentation {
     z-index: 16;
   }
 }
+#tab-collage {
+  color: #334155;
+  background-color: #f8fafc;
+  min-width: fit-content;
+}
+
+#tab-collage.nav-pill-active {
+  color: #ffffff;
+  background-color: #065f46;
+  border-color: #065f46;
+}
