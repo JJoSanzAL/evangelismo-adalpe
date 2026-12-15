@@ -5762,3 +5762,454 @@ if (typeof cargarFormularioFecha === "function") {
     sincronizarControlesAsistencia();
   };
 }
+
+(function initModuloCollage() {
+  window._fotosCollage = window._fotosCollage || [];
+  const MIN_FOTOS = 6;
+  const MAX_FOTOS = 15;
+  const LOGO_SRC = "assets/logo-arca-misionera.png";
+
+  const origCambiarTab = typeof window.cambiarTab === "function" ? window.cambiarTab : null;
+  if (origCambiarTab) {
+    window.cambiarTab = function (tabName, ...rest) {
+      const secCollage = document.getElementById("view-collage");
+      const btnCollage = document.getElementById("tab-collage");
+
+      if (tabName === "collage") {
+        document.querySelectorAll("main > section[id^='view-']").forEach(sec => {
+          sec.classList.toggle("hidden", sec.id !== "view-collage");
+        });
+        document.querySelectorAll(".nav-pill-btn").forEach(btn => {
+          btn.classList.remove("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+          btn.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
+        });
+        if (btnCollage) {
+          btnCollage.textContent = "6. Collage";
+          btnCollage.classList.remove("bg-slate-50", "text-slate-700", "border-slate-200");
+          btnCollage.classList.add("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+        }
+        renderCollage();
+        return;
+      }
+
+      if (secCollage) secCollage.classList.add("hidden");
+      if (btnCollage) {
+        btnCollage.textContent = "6. Collage";
+        btnCollage.classList.remove("nav-pill-active", "bg-emerald-800", "text-white", "border-emerald-800");
+        btnCollage.classList.add("bg-slate-50", "text-slate-700", "border-slate-200");
+      }
+      return origCambiarTab.call(this, tabName, ...rest);
+    };
+  }
+
+  // Retorna { boxes: [[x, y, w, h], ...], badgePos: [cx, cy] } en coordenadas normalizadas 0..1
+  function obtenerPlantilla(n) {
+    if (n === 9) {
+      const filas = n / 3;
+      const cols = 3;
+      const padX = 0.04, padY = 0.035;
+      const gapX = 0.022, gapY = 0.022;
+      const w = (1 - padX * 2 - gapX * (cols - 1)) / cols;
+      const h = (1 - padY * 2 - gapY * (filas - 1)) / filas;
+      const boxes = [];
+      for (let r = 0; r < filas; r++) {
+        for (let c = 0; c < cols; c++) {
+          boxes.push([
+            padX + c * (w + gapX),
+            padY + r * (h + gapY),
+            w,
+            h
+          ]);
+        }
+      }
+      return { boxes, badgePos: [0.5, 0.5] };
+    }
+
+    switch (n) {
+      case 6:
+        return {
+          boxes: [
+            [0.04, 0.05, 0.29, 0.36], [0.355, 0.05, 0.29, 0.36], [0.67, 0.05, 0.29, 0.36],
+            [0.04, 0.59, 0.29, 0.36], [0.355, 0.59, 0.29, 0.36], [0.67, 0.59, 0.29, 0.36]
+          ],
+          badgePos: [0.5, 0.5]
+        };
+
+      case 7:
+        // Logo + texto arriba; 7 fotos debajo acomodadas sin que el emblema tape ninguna
+        return {
+          boxes: [
+            [0.04, 0.145, 0.29, 0.245], [0.355, 0.145, 0.29, 0.245], [0.67, 0.145, 0.29, 0.245],
+            [0.24, 0.415, 0.52, 0.27],
+            [0.04, 0.71, 0.29, 0.25], [0.355, 0.71, 0.29, 0.25], [0.67, 0.71, 0.29, 0.25]
+          ],
+          badgePos: [0.5, 0.072]
+        };
+
+      case 8:
+        // Disposición de fotos tal como está
+        return {
+          boxes: [
+            [0.04, 0.04, 0.29, 0.26], [0.355, 0.04, 0.29, 0.26], [0.67, 0.04, 0.29, 0.26],
+            [0.04, 0.33, 0.27, 0.33], [0.69, 0.33, 0.27, 0.33],
+            [0.04, 0.69, 0.29, 0.27], [0.355, 0.69, 0.29, 0.27], [0.67, 0.69, 0.29, 0.27]
+          ],
+          badgePos: [0.5, 0.5]
+        };
+
+      case 10:
+        // Disposición de fotos tal como está
+        return {
+          boxes: [
+            [0.04, 0.035, 0.29, 0.21], [0.355, 0.035, 0.29, 0.21], [0.67, 0.035, 0.29, 0.21],
+            [0.04, 0.27, 0.445, 0.22], [0.515, 0.27, 0.445, 0.22],
+            [0.04, 0.515, 0.445, 0.22], [0.515, 0.515, 0.445, 0.22],
+            [0.04, 0.76, 0.29, 0.205], [0.355, 0.76, 0.29, 0.205], [0.67, 0.76, 0.29, 0.205]
+          ],
+          badgePos: [0.5, 0.505]
+        };
+
+      case 11:
+        // 10 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (3)
+            [0.04, 0.03, 0.29, 0.175], [0.355, 0.03, 0.29, 0.175], [0.67, 0.03, 0.29, 0.175],
+            // Izquierda (2) y Derecha (2)
+            [0.04, 0.225, 0.225, 0.25], [0.04, 0.495, 0.225, 0.25],
+            [0.735, 0.225, 0.225, 0.25], [0.735, 0.495, 0.225, 0.25],
+            // Abajo (3)
+            [0.04, 0.77, 0.29, 0.195], [0.355, 0.77, 0.29, 0.195], [0.67, 0.77, 0.29, 0.195],
+            // Centro (1) debajo del emblema superior
+            [0.285, 0.355, 0.43, 0.39]
+          ],
+          badgePos: [0.5, 0.28]
+        };
+
+      case 12:
+        // 11 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (3)
+            [0.04, 0.03, 0.29, 0.17], [0.355, 0.03, 0.29, 0.17], [0.67, 0.03, 0.29, 0.17],
+            // Izquierda (2) y Derecha (2)
+            [0.04, 0.22, 0.225, 0.26], [0.04, 0.50, 0.225, 0.26],
+            [0.735, 0.22, 0.225, 0.26], [0.735, 0.50, 0.225, 0.26],
+            // Abajo (4) -> 3 + 2 + 2 + 4 = 11 alrededor
+            [0.035, 0.78, 0.225, 0.19], [0.272, 0.78, 0.225, 0.19], [0.51, 0.78, 0.225, 0.19], [0.747, 0.78, 0.218, 0.19],
+            // Centro (1) debajo del emblema superior -> + 1 = 12 fotos
+            [0.285, 0.35, 0.43, 0.41]
+          ],
+          badgePos: [0.5, 0.275]
+        };    
+      case 13:
+        // 12 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (4)
+            [0.035, 0.025, 0.225, 0.16], [0.272, 0.025, 0.225, 0.16], [0.51, 0.025, 0.225, 0.16], [0.747, 0.025, 0.218, 0.16],
+            // Izquierda (2) y Derecha (2)
+            [0.035, 0.205, 0.225, 0.27], [0.035, 0.495, 0.225, 0.27],
+            [0.74, 0.205, 0.225, 0.27], [0.74, 0.495, 0.225, 0.27],
+            // Abajo (4)
+            [0.035, 0.785, 0.225, 0.185], [0.272, 0.785, 0.225, 0.185], [0.51, 0.785, 0.225, 0.185], [0.747, 0.785, 0.218, 0.185],
+            // Centro (1) debajo del emblema superior
+            [0.285, 0.34, 0.43, 0.42]
+          ],
+          badgePos: [0.5, 0.26]
+        };
+
+      case 14:
+        // 13 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (4)
+            [0.035, 0.025, 0.225, 0.155], [0.272, 0.025, 0.225, 0.155], [0.51, 0.025, 0.225, 0.155], [0.747, 0.025, 0.218, 0.155],
+            // Izquierda (3)
+            [0.035, 0.195, 0.22, 0.18], [0.035, 0.39, 0.22, 0.18], [0.035, 0.585, 0.22, 0.18],
+            // Derecha (3)
+            [0.745, 0.195, 0.22, 0.18], [0.745, 0.39, 0.22, 0.18], [0.745, 0.585, 0.22, 0.18],
+            // Abajo (3)
+            [0.035, 0.785, 0.295, 0.185], [0.352, 0.785, 0.295, 0.185], [0.67, 0.785, 0.295, 0.185],
+            // Centro (1) debajo del emblema superior
+            [0.28, 0.34, 0.44, 0.42]
+          ],
+          badgePos: [0.5, 0.26]
+        };
+
+      case 15:
+        // 14 alrededor + 1 al centro, con logo + letra arriba en el centro
+        return {
+          boxes: [
+            // Arriba (4)
+            [0.035, 0.025, 0.225, 0.155], [0.272, 0.025, 0.225, 0.155], [0.51, 0.025, 0.225, 0.155], [0.747, 0.025, 0.218, 0.155],
+            // Izquierda (3)
+            [0.035, 0.195, 0.22, 0.18], [0.035, 0.39, 0.22, 0.18], [0.035, 0.585, 0.22, 0.18],
+            // Derecha (3)
+            [0.745, 0.195, 0.22, 0.18], [0.745, 0.39, 0.22, 0.18], [0.745, 0.585, 0.22, 0.18],
+            // Abajo (4)
+            [0.035, 0.785, 0.225, 0.185], [0.272, 0.785, 0.225, 0.185], [0.51, 0.785, 0.225, 0.185], [0.747, 0.785, 0.218, 0.185],
+            // Centro (1) debajo del emblema superior
+            [0.28, 0.34, 0.44, 0.42]
+          ],
+          badgePos: [0.5, 0.26]
+        };
+    }
+    return null;
+  }
+
+  window.agregarFotosCollage = function (fileList) {
+    if (!fileList || !fileList.length) return;
+    let omitidas = 0;
+
+    Array.from(fileList).forEach(file => {
+      if (!file.type || !file.type.startsWith("image/")) return;
+      if (window._fotosCollage.length >= MAX_FOTOS) {
+        omitidas++;
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      window._fotosCollage.push({ url, name: file.name || "foto" });
+    });
+
+    const input = document.getElementById("collage-input-fotos");
+    if (input) input.value = "";
+
+    if (omitidas > 0) {
+      alert(`El máximo por collage es ${MAX_FOTOS} fotos. Se omitieron ${omitidas}.`);
+    }
+    renderCollage();
+  };
+
+  window.quitarFotoCollage = function (idx) {
+    const item = window._fotosCollage[idx];
+    if (item && item.url && item.url.startsWith("blob:")) {
+      URL.revokeObjectURL(item.url);
+    }
+    window._fotosCollage.splice(idx, 1);
+    renderCollage();
+  };
+
+  window.limpiarCollage = function () {
+    window._fotosCollage.forEach(item => {
+      if (item && item.url && item.url.startsWith("blob:")) {
+        URL.revokeObjectURL(item.url);
+      }
+    });
+    window._fotosCollage = [];
+    renderCollage();
+  };
+
+  window.renderCollage = function () {
+    const boxesEl = document.getElementById("collage-boxes");
+    const contadorEl = document.getElementById("collage-contador");
+    const estadoEl = document.getElementById("collage-estado");
+    const emblemaEl = document.getElementById("collage-emblema");
+    if (!boxesEl) return;
+
+    const fotos = window._fotosCollage || [];
+    const n = fotos.length;
+
+    if (contadorEl) {
+      contadorEl.textContent = `${n} / ${MAX_FOTOS} fotos`;
+    }
+
+    if (n < MIN_FOTOS) {
+      if (emblemaEl) emblemaEl.classList.add("hidden");
+      if (estadoEl) {
+        const faltan = MIN_FOTOS - n;
+        estadoEl.className = "font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg";
+        estadoEl.textContent = n === 0
+          ? `Selecciona entre ${MIN_FOTOS} y ${MAX_FOTOS} fotos para generar el collage.`
+          : `Faltan ${faltan} ${faltan === 1 ? "foto" : "fotos"} para alcanzar el mínimo de ${MIN_FOTOS}.`;
+      }
+      boxesEl.innerHTML = `
+        <div class="w-full h-full flex items-center justify-center p-6 text-center text-xs sm:text-sm text-amber-950/75 font-medium">
+          ${n === 0 ? "Toca <b>+ Elegir fotos</b> (mínimo 6, máximo 15)." : `Tienes ${n} de ${MIN_FOTOS} fotos mínimas. Agrega más para armar el collage.`}
+        </div>
+      `;
+      return;
+    }
+
+    const plantilla = obtenerPlantilla(n);
+    if (!plantilla) return;
+
+    if (estadoEl) {
+      estadoEl.className = "font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg";
+      estadoEl.textContent = `Diseño automático aplicado para ${n} fotos.`;
+    }
+
+    if (emblemaEl) {
+      emblemaEl.classList.remove("hidden");
+      emblemaEl.style.left = `${(plantilla.badgePos[0] * 100).toFixed(1)}%`;
+      emblemaEl.style.top = `${(plantilla.badgePos[1] * 100).toFixed(1)}%`;
+    }
+
+    boxesEl.innerHTML = plantilla.boxes.map(([x, y, w, h], idx) => {
+      const f = fotos[idx];
+      return `
+        <div
+          class="absolute bg-white p-1 sm:p-1.5 rounded-md shadow-md overflow-hidden"
+          style="left:${(x * 100).toFixed(2)}%; top:${(y * 100).toFixed(2)}%; width:${(w * 100).toFixed(2)}%; height:${(h * 100).toFixed(2)}%;">
+          <img src="${f.url}" alt="Foto ${idx + 1}" class="w-full h-full object-cover rounded-[3px]" />
+          <button
+            type="button"
+            onclick="quitarFotoCollage(${idx})"
+            title="Quitar foto"
+            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 hover:bg-red-600 text-white text-[11px] font-bold flex items-center justify-center transition">
+            ✕
+          </button>
+        </div>
+      `;
+    }).join("");
+  };
+
+  function dibujarCover(ctx, img, dx, dy, dw, dh) {
+    const imgRatio = img.width / img.height;
+    const boxRatio = dw / dh;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (imgRatio > boxRatio) {
+      sw = img.height * boxRatio;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / boxRatio;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+
+  function dibujarContainCentrado(ctx, img, cx, cy, maxW, maxH) {
+    const ratio = img.width / img.height;
+    let w = maxW;
+    let h = w / ratio;
+    if (h > maxH) {
+      h = maxH;
+      w = h * ratio;
+    }
+    ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+    return { w, h };
+  }
+
+  window.descargarCollagePNG = async function () {
+    const fotos = window._fotosCollage || [];
+    const n = fotos.length;
+
+    if (n < MIN_FOTOS) {
+      alert(`Necesitas al menos ${MIN_FOTOS} fotos para generar y guardar el collage (tienes ${n}).`);
+      return;
+    }
+    if (n > MAX_FOTOS) {
+      alert(`El máximo permitido es ${MAX_FOTOS} fotos.`);
+      return;
+    }
+
+    const plantilla = obtenerPlantilla(n);
+    if (!plantilla) return;
+
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (_) {}
+    }
+
+    const cargarImg = (src) => new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+
+    try {
+      const imgs = await Promise.all(fotos.map(f => cargarImg(f.url)));
+
+      const W = 1200;
+      const H = 1600;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#f7efe2");
+      grad.addColorStop(0.55, "#ead7b7");
+      grad.addColorStop(1, "#dfbe8d");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      const marco = 8;
+      imgs.forEach((img, idx) => {
+        const [rx, ry, rw, rh] = plantilla.boxes[idx];
+        const x = Math.round(rx * W);
+        const y = Math.round(ry * H);
+        const w = Math.round(rw * W);
+        const h = Math.round(rh * H);
+
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.22)";
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+
+        dibujarCover(ctx, img, x + marco, y + marco, Math.max(10, w - marco * 2), Math.max(10, h - marco * 2));
+      });
+
+      const cx = plantilla.badgePos[0] * W;
+      const cy = plantilla.badgePos[1] * H;
+      const texto = "Campaña Evangelizadora";
+      const fontSize = n >= 11 ? 46 : 40;
+
+      let logoImg = null;
+      try {
+        logoImg = await cargarImg(LOGO_SRC);
+      } catch (_) {
+        logoImg = null;
+      }
+
+      const maxLogoW = n >= 11 ? 265 : 225;
+      const maxLogoH = n >= 11 ? 90 : 80;
+      const totalBloqueH = maxLogoH + 10 + fontSize;
+      const startY = cy - totalBloqueH / 2;
+
+      if (logoImg) {
+        ctx.save();
+        ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+        ctx.shadowBlur = 10;
+        dibujarContainCentrado(ctx, logoImg, cx, startY + maxLogoH / 2, maxLogoW, maxLogoH);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.font = "italic 800 32px 'Playfair Display', Georgia, cursive";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = "#ffffff";
+        ctx.strokeText("Arca Misionera", cx, startY + maxLogoH / 2);
+        ctx.fillStyle = "#15803d";
+        ctx.fillText("Arca Misionera", cx, startY + maxLogoH / 2);
+        ctx.restore();
+      }
+
+      const txtY = startY + maxLogoH + 10 + fontSize / 2;
+      ctx.save();
+      ctx.font = `italic 800 ${fontSize}px 'Playfair Display', Georgia, cursive`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#ffffff";
+      ctx.strokeText(texto, cx, txtY);
+      ctx.fillStyle = "#15803d";
+      ctx.fillText(texto, cx, txtY);
+      ctx.restore();
+
+      const enlace = document.createElement("a");
+      const fechaHoy = new Date().toISOString().slice(0, 10);
+      enlace.download = `collage-campana-${n}fotos-${fechaHoy}.png`;
+      enlace.href = canvas.toDataURL("image/png");
+      enlace.click();
+    } catch (e) {
+      alert("No se pudo generar el PNG en este momento.");
+    }
+  };
+})();
