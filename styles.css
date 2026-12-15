@@ -296,3 +296,57 @@ body.presentation-mode .btn-exit-presentation {
   background-color: #065f46;
   border-color: #065f46;
 }
+
+/* Cajón lateral y backdrop EXCLUSIVOS para celular (< 768px) */
+@media (max-width: 767.98px) {
+  .mobile-nav-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.5);
+    z-index: 40;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  body.mobile-nav-open .mobile-nav-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #main-nav.app-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(280px, 82vw);
+    max-height: 100vh;
+    overflow-y: auto;
+    z-index: 50;
+    padding: 1rem 0.75rem;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: none;
+    box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.2);
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+
+  body.mobile-nav-open #main-nav.app-nav {
+    transform: translateX(0);
+  }
+
+  #main-nav.app-nav > div {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    overflow-x: visible;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  #main-nav.app-nav .nav-pill-btn {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
