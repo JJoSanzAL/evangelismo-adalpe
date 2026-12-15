@@ -97,6 +97,9 @@
       <button type="button" onclick="cambiarTab('candidatos')" id="tab-candidatos" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-900 transition whitespace-nowrap flex items-center gap-1.5">
         <span>5. Candidatos</span>
         <span id="badge-count-candidatos" class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+        </button>
+      <button type="button" onclick="cambiarTab('collage')" id="tab-collage" class="nav-pill-btn px-3.5 py-2 rounded-lg font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-900 transition whitespace-nowrap">
+      6. Collage
       </button>
     </div>
   </nav>
@@ -668,8 +671,56 @@
           </select>
         </div>
       </div>
-
       <div id="lista-candidatos-body" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+    
+    <section id="view-collage" class="hidden space-y-4">
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700;1,800&display=swap" rel="stylesheet">
+
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Collage Automático de Campaña (6 a 15 fotos)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Sube entre 6 y 15 fotos desde tu celular o PC; el diseño se acomoda solo según la cantidad y al terminar guardas el collage armado en PNG.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="collage-input-fotos" class="cursor-pointer bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition">
+              + Elegir fotos
+            </label>
+            <input id="collage-input-fotos" type="file" accept="image/*" multiple onchange="agregarFotosCollage(this.files)" class="hidden" />
+            <button type="button" onclick="descargarCollagePNG()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition">
+              💾 Guardar Collage (PNG)
+            </button>
+            <button type="button" onclick="limpiarCollage()" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold px-3 py-2 rounded-lg transition">
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+          <span id="collage-estado" class="font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
+            Selecciona entre 6 y 15 fotos para generar el collage.
+          </span>
+          <span id="collage-contador" class="font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full">0 / 15 fotos</span>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 sm:p-5 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div id="collage-stage" class="relative mx-auto w-full max-w-[900px] rounded-xl overflow-hidden shadow-inner border border-amber-200/70" style="aspect-ratio: 3 / 4; background: linear-gradient(160deg, #f7efe2 0%, #ead7b7 55%, #dfbe8d 100%);">
+          <div id="collage-boxes" class="absolute inset-0"></div>
+          <div id="collage-emblema" class="hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center text-center px-2 py-1">
+            <img id="collage-logo-img" src="assets/logo-arca-misionera.png" alt="Arca Misionera" class="h-11 sm:h-14 w-auto max-w-[170px] sm:max-w-[210px] object-contain mb-0.5 drop-shadow-[0_2px_5px_rgba(255,255,255,0.95)]" onerror="this.style.display='none'; document.getElementById('collage-logo-fallback').classList.remove('hidden');" />
+            <div id="collage-logo-fallback" class="hidden px-3 py-1 rounded-full bg-emerald-700 text-white font-bold text-xs border-2 border-white shadow mb-0.5">Arca Misionera</div>
+            <span class="italic font-extrabold leading-tight text-lg sm:text-2xl md:text-[26px]" style="font-family: 'Playfair Display', Georgia, cursive; color: #15803d; text-shadow: -2px -2px 0 #ffffff, 2px -2px 0 #ffffff, -2px 2px 0 #ffffff, 2px 2px 0 #ffffff, 0 -2px 0 #ffffff, 0 2px 0 #ffffff, -2px 0 0 #ffffff, 2px 0 0 #ffffff;">
+              Campaña Evangelizadora
+            </span>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
